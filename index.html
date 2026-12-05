@@ -2459,6 +2459,7 @@ var IronCore = (function () {
         }
 
         function unlockAudio() {
+            unlockBellElement();
             try {
                 const ctx = getAudioCtx();
                 if (!ctx) return;
@@ -2543,22 +2544,122 @@ var IronCore = (function () {
             BELL_STRIKES.forEach(d => scheduleBellStrike(ctx, master, t0 + d));
         }
 
-        function playBellSound() {
+        /**
+         * En iPhone, el sonido sintetizado al momento (Web Audio) a veces no se oye.
+         * Por eso la campana se genera una vez como archivo WAV y suena con un elemento
+         * <audio>, igual que una canción. Web Audio queda solo como reserva.
+         * El WAV empieza con medio segundo de silencio: así se puede «desbloquear» con el
+         * primer toque (iOS lo exige) sin que se oiga nada.
+         */
+        const BELL_LEAD_S = 0.5;
+        let bellEl = null;
+        let bellUnlocked = false;
+        let bellPlaying = false;
+
+        // Que la campana se mezcle con la música de otra app en vez de pararla (iOS 16.4+)
+        function setAudioSessionAmbient() {
             try {
-                const ctx = getAudioCtx();
-                if (!ctx) return;
-                if (ctx.state !== 'running') ctx.resume().catch(() => {});
-                scheduleBell(ctx, ctx.currentTime + 0.03);
+                if (navigator.audioSession && navigator.audioSession.type !== 'ambient') {
+                    navigator.audioSession.type = 'ambient';
+                }
+            } catch (e) { /* no disponible */ }
+        }
+
+        // AudioBuffer mono -> archivo WAV de 16 bits
+        function encodeWav(buffer) {
+            const samples = buffer.getChannelData(0);
+            const sr = buffer.sampleRate;
+            const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+            const text = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+            text(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); text(8, 'WAVE');
+            text(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+            view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+            text(36, 'data'); view.setUint32(40, samples.length * 2, true);
+            for (let i = 0; i < samples.length; i++) {
+                const s = Math.max(-1, Math.min(1, samples[i]));
+                view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+            }
+            return view.buffer;
+        }
+
+        // Genera la campana como WAV (sin tocar la pantalla: no suena, solo calcula)
+        async function prepareBell() {
+            try {
+                const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+                if (!OAC) return;
+                const sr = 44100;
+                const secs = BELL_LEAD_S + BELL_STRIKES[BELL_STRIKES.length - 1] + 1.8;
+                const off = new OAC(1, Math.ceil(sr * secs), sr);
+                scheduleBell(off, BELL_LEAD_S);
+                const rendered = await off.startRendering();
+                const el = new Audio();
+                el.preload = 'auto';
+                el.setAttribute('playsinline', '');
+                el.src = URL.createObjectURL(new Blob([encodeWav(rendered)], { type: 'audio/wav' }));
+                el.addEventListener('ended', () => { bellPlaying = false; });
+                el.load();
+                bellEl = el;
             } catch (e) {
-                console.warn('Audio no disponible:', e);
+                console.warn('No se pudo preparar la campana:', e);
             }
         }
 
-        function testBellSound() {
-            unlockAudio();
-            playBellSound();
-            showToast('🔔 Si no lo oyes, quita el modo silencio y sube el volumen');
+        // Dentro de un toque: reproduce el silencio inicial y para, para que luego
+        // la campana pueda sonar sola cuando acabe el descanso
+        function unlockBellElement() {
+            if (!bellEl || bellUnlocked || bellPlaying) return;
+            setAudioSessionAmbient();
+            try {
+                bellEl.currentTime = 0;
+                const p = bellEl.play();
+                const stop = () => {
+                    bellUnlocked = true;
+                    if (!bellPlaying) { bellEl.pause(); bellEl.currentTime = 0; }
+                };
+                if (p && p.then) p.then(stop, () => {}); else stop();
+            } catch (e) { /* se intentará en el siguiente toque */ }
         }
+
+        function playBellWebAudio() {
+            try {
+                const ctx = getAudioCtx();
+                if (!ctx) return 'sin audio';
+                if (ctx.state !== 'running') ctx.resume().catch(() => {});
+                scheduleBell(ctx, ctx.currentTime + 0.03);
+                return 'webaudio ' + ctx.state;
+            } catch (e) {
+                console.warn('Audio no disponible:', e);
+                return 'error ' + e.name;
+            }
+        }
+
+        // Devuelve una promesa con lo que ha pasado (para el botón de prueba)
+        function playBellSound() {
+            setAudioSessionAmbient();
+            if (!bellEl) return Promise.resolve(playBellWebAudio());
+            bellPlaying = true;
+            try {
+                bellEl.pause();
+                bellEl.currentTime = 0;
+                const p = bellEl.play();
+                if (!p || !p.then) return Promise.resolve('archivo');
+                return p.then(() => 'archivo ok', err => {
+                    bellPlaying = false;
+                    return `archivo ${err.name}; ${playBellWebAudio()}`;
+                });
+            } catch (e) {
+                bellPlaying = false;
+                return Promise.resolve(`archivo ${e.name}; ${playBellWebAudio()}`);
+            }
+        }
+
+        async function testBellSound() {
+            unlockAudio();
+            const result = await playBellSound();
+            const session = navigator.audioSession ? navigator.audioSession.type : 'sin control';
+            showToast(`🔔 Si no lo oyes, sube el volumen y quita el silencio (${result} · sesión ${session})`);
+        }
+        prepareBell();
 
         function showRestBar() {
             updateFloatingBar();
