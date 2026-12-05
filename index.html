@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-title" content="IronLog Gym">
     <meta name="theme-color" content="#09090b">
     
-    <title>IronLog Gym v2.1 - Registro de Entrenamiento</title>
+    <title>IronLog Gym v1.0 - Registro de Entrenamiento</title>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -210,13 +210,13 @@
     <div id="app-scroll">
     <main id="view-workout" class="max-w-lg mx-auto px-3 pt-3">
         
-        <!-- Cabecera compacta adaptada a iPhone SE con etiqueta v2.1 y cronómetro manual -->
+        <!-- Cabecera compacta adaptada a iPhone SE con etiqueta v1.0 y cronómetro manual -->
         <header class="flex items-center justify-between gap-2 mb-3">
             <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                     <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                     <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">IronLog Gym</h1>
-                    <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">v2.1</span>
+                    <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">v1.0</span>
                 </div>
                 <p id="current-day-subtitle" class="text-[11px] text-zinc-400 font-medium mt-0.5 truncate">D1 • Pecho</p>
             </div>
@@ -369,7 +369,7 @@
     <main id="view-settings" class="max-w-lg mx-auto px-3 pt-3 hidden">
         <header class="mb-4">
             <h1 class="text-xl font-extrabold tracking-tight text-white">Ajustes y Copia</h1>
-            <p class="text-xs text-zinc-400">Gestión de datos y guía para iPhone (v2.1)</p>
+            <p class="text-xs text-zinc-400">Gestión de datos y guía para iPhone (v1.0)</p>
         </header>
 
         <div class="space-y-4 pb-8">
@@ -933,7 +933,8 @@ var IronCore = (function () {
         { dayId: 'd4', exercises: [['Tríceps en polea, barra recta', 3], ['Extensión de tríceps en polea', 4], ['Patada de tríceps en polea', 3], ['Fondos de tríceps', 3], ['Curl de bíceps con mancuernas', 3], ['Curl predicador en máquina', 3], ['Curl de bíceps en polea', 3]] },
         { dayId: 'd5', exercises: [['Press de hombro en máquina', 4], ['Elevaciones laterales', 4], ['Remo al mentón', 3], ['Elevación frontal con disco', 3], ['Press militar en multipower', 3], ['Pájaros con mancuernas', 3]] },
         { dayId: 'd6', exercises: [['Remo sentado en polea', 3], ['Remo sentado en máquina', 3], ['Jalón agarre prono/abierto', 3], ['Press de pecho en máquina', 3], ['Aperturas con banda/polea', 3], ['Press inclinado con barra', 3]] },
-        { dayId: 'd7', exercises: [['Extensión de cuádriceps', 3], ['Prensa', 3], ['Curl femoral tumbado', 3], ['Abductores en máquina', 3]] }
+        // Día libre (Mejora 8): empieza vacío; se añade lo que toque (recuerdo suave, core, cardio)
+        { dayId: 'd7', exercises: [] }
     ];
 
     function emptySet() {
@@ -982,7 +983,6 @@ var IronCore = (function () {
 
     function refreshPrevMarks(routine, history) {
         routine.forEach(function (day) {
-            if (day.optional) return;
             day.exercises.forEach(function (ex) {
                 var last = lastExerciseEntry(history, ex.name);
                 if (!last) return;
@@ -1046,22 +1046,39 @@ var IronCore = (function () {
         return out;
     }
 
-    var DATA_VERSION = 2;
+    var DATA_VERSION = 3;
+
+    // v3 (Mejora 8): el Día 7 pasa a ser un día libre. Se quitan los ejercicios que traía
+    // de fábrica (id d7_e1…); los que añadió el usuario (id ex_…) se quedan.
+    function emptyFreeDay(routine) {
+        (routine || []).forEach(function (day) {
+            if (day.id !== 'd7') return;
+            day.exercises = (day.exercises || []).filter(function (ex) { return !/^d7_e\d+$/.test(ex.id); });
+        });
+        return routine;
+    }
 
     function migrate(saved) {
-        if ((saved.version || 0) >= DATA_VERSION) return saved;
-        var history = withStrongSeed(saved.history || []);
-        var routine = refreshPrevMarks(buildDefaultRoutine(), history);
-        var day = parseInt(saved.activeDayIndex, 10);
-        if (isNaN(day) || day < 0) day = 0;
-        if (day > routine.length - 1) day = routine.length - 1;
-        return {
-            routine: routine,
-            history: history,
+        var version = saved.version || 0;
+        if (version >= DATA_VERSION) return saved;
+        var out = {
+            routine: saved.routine,
+            history: saved.history,
             settings: saved.settings,
-            activeDayIndex: day,
+            activeDayIndex: saved.activeDayIndex,
             version: DATA_VERSION
         };
+        if (version < 2) {
+            // v2: rutina real + historial de Strong, sin perder nada
+            out.history = withStrongSeed(saved.history || []);
+            out.routine = refreshPrevMarks(buildDefaultRoutine(), out.history);
+        }
+        if (version < 3) out.routine = emptyFreeDay(out.routine);
+        var day = parseInt(out.activeDayIndex, 10);
+        if (isNaN(day) || day < 0) day = 0;
+        if (day > out.routine.length - 1) day = out.routine.length - 1;
+        out.activeDayIndex = day;
+        return out;
     }
 
     // ----- Estadísticas para la pestaña Progreso -----
@@ -1443,6 +1460,7 @@ var IronCore = (function () {
         mergeStrongRecords: mergeStrongRecords,
         withStrongSeed: withStrongSeed,
         migrate: migrate,
+        emptyFreeDay: emptyFreeDay,
         lastExerciseEntry: lastExerciseEntry,
         parseStrongShareText: parseStrongShareText,
         splitStrongShareText: splitStrongShareText,
@@ -1947,9 +1965,14 @@ var IronCore = (function () {
             container.innerHTML = '';
 
             if (day.exercises.length === 0) {
+                // El día libre (Día 7) empieza vacío a propósito: se explica qué hacer
+                const emptyText = day.optional
+                    ? `<p class="text-sm font-bold text-white mb-1">Día libre</p>
+                       <p class="text-xs text-zinc-400 mb-4 leading-relaxed">Añade lo que vayas a hacer hoy: recuerdo suave de varias cosas, core o cardio suave. Verás los pesos de la última vez que hiciste cada ejercicio.</p>`
+                    : `<p class="text-sm text-zinc-400 mb-3">No hay ejercicios configurados en este día.</p>`;
                 container.innerHTML = `
                     <div class="bg-zinc-900/60 border border-dashed border-zinc-800 rounded-2xl p-8 text-center">
-                        <p class="text-sm text-zinc-400 mb-3">No hay ejercicios configurados en este día.</p>
+                        ${emptyText}
                         <button onclick="openAddExerciseModal()" class="px-4 py-2 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-bold">
                             + Añadir primer ejercicio
                         </button>
@@ -3253,7 +3276,8 @@ var IronCore = (function () {
                 try {
                     const data = JSON.parse(e.target.result);
                     if (data.routine && Array.isArray(data.routine)) {
-                        appState.routine = data.routine;
+                        // Una copia anterior a la Mejora 8 traería el Día 7 de fábrica: se deja libre
+                        appState.routine = IronCore.emptyFreeDay(data.routine);
                         // Se mezclan con los actuales: una copia antigua sin algún ajuste no lo borra
                         if (data.settings && typeof data.settings === 'object') {
                             const renames = { ...(appState.settings.renames || {}), ...(data.settings.renames || {}) };
