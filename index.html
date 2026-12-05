@@ -17,7 +17,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
 
     <!-- Chart.js (gráficos de la pestaña Progreso) -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- async: no retrasa la apertura de la app; solo hace falta en la pestaña Progreso -->
+    <script async src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" onload="window.onChartLoaded && window.onChartLoaded()"></script>
     
     <!-- Fuente Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,14 +56,44 @@
             --sab: env(safe-area-inset-bottom, 0px);
         }
 
+        /*
+         * Estructura de "app": la página entera no se desplaza nunca. Solo se desplaza
+         * #app-scroll por dentro y la barra inferior va debajo, sin position: fixed.
+         * (iOS deja los elementos fijos a media pantalla tras cerrar el teclado.)
+         */
+        html {
+            height: 100%;
+            height: -webkit-fill-available;
+        }
         body {
             background-color: #09090b;
             color: #f4f4f5;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             -webkit-tap-highlight-color: transparent;
-            overscroll-behavior-y: none;
+            margin: 0;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: -webkit-fill-available;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+        }
+        #app-body {
+            position: relative;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: hidden;
+        }
+        #app-scroll {
+            position: absolute;
+            inset: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-y: contain;
             padding-top: var(--sat);
-            padding-bottom: calc(88px + var(--sab));
+            padding-bottom: 96px; /* hueco para la barra de descanso */
         }
 
         /* Ocultar barras de desplazamiento manteniendo el scroll fluido */
@@ -97,7 +128,7 @@
 <body class="antialiased selection:bg-emerald-500 selection:text-white">
 
     <!-- Notificación Toast (Sustituye a alert()) -->
-    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none transition-all duration-300 opacity-0 -translate-y-4" style="margin-top: var(--sat);">
+    <div id="toast-container" class="absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none transition-all duration-300 opacity-0 -translate-y-4" style="margin-top: var(--sat);">
         <div id="toast-box" class="bg-zinc-800 border border-zinc-700 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-sm font-medium">
             <span id="toast-icon" class="text-emerald-400">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
@@ -106,8 +137,17 @@
         </div>
     </div>
 
+    <!-- Dibujo del ejercicio en grande (se cierra tocando en cualquier sitio) -->
+    <div id="image-viewer" onclick="closeExerciseImage()" class="absolute inset-0 z-50 bg-black/90 backdrop-blur-sm hidden flex-col items-center justify-center p-6">
+        <div class="w-full max-w-sm">
+            <img id="image-viewer-img" src="" alt="" class="w-full aspect-square rounded-3xl border border-zinc-800 bg-black object-contain">
+            <p id="image-viewer-title" class="mt-4 text-center text-base font-bold text-white"></p>
+            <p class="mt-1 text-center text-xs text-zinc-500">Toca para cerrar</p>
+        </div>
+    </div>
+
     <!-- Modal de Confirmación Personalizado -->
-    <div id="confirm-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div id="confirm-modal" class="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-sm p-6 shadow-2xl transform transition-all">
             <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">¿Estás seguro?</h3>
             <p id="confirm-text" class="text-sm text-zinc-400 mb-6">Esta acción no se puede deshacer.</p>
@@ -119,7 +159,7 @@
     </div>
 
     <!-- Modal para Añadir / Editar Ejercicio -->
-    <div id="exercise-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="exercise-modal" class="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-zinc-900 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl w-full max-w-md p-6 shadow-2xl pb-8 sm:pb-6">
             <div class="flex justify-between items-center mb-4">
                 <h3 id="exercise-modal-title" class="text-lg font-bold text-white">Añadir Ejercicio</h3>
@@ -166,6 +206,8 @@
     <!-- ===================================================================== -->
     <!-- VISTA 1: ENTRENAR (WORKOUT)                                           -->
     <!-- ===================================================================== -->
+    <div id="app-body">
+    <div id="app-scroll">
     <main id="view-workout" class="max-w-lg mx-auto px-3 pt-3">
         
         <!-- Cabecera compacta adaptada a iPhone SE con etiqueta v2.1 y cronómetro manual -->
@@ -343,20 +385,23 @@
                     <li>Abre esta web en el navegador <strong class="text-white">Safari</strong> de tu iPhone.</li>
                     <li>Pulsa el botón <strong class="text-emerald-400">Compartir</strong> (cuadrado con flecha hacia arriba en la barra inferior).</li>
                     <li>Desliza hacia abajo y selecciona <strong class="text-white">"Añadir a pantalla de inicio"</strong>.</li>
-                    <li>¡Listo! Se abrirá a pantalla completa, sin barras y funcionará <strong class="text-white">100% sin internet</strong>.</li>
+                    <li>¡Listo! Se abrirá a pantalla completa, sin barras. Tras abrirla <strong class="text-white">una vez con internet</strong>, funciona también <strong class="text-white">sin conexión</strong>.</li>
                 </ol>
             </div>
 
             <!-- Tiempo de descanso predeterminado -->
             <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
-                <h3 class="text-sm font-bold text-white mb-1">Descanso automático al marcar serie</h3>
-                <p class="text-xs text-zinc-400 mb-3">Se iniciará automáticamente cada vez que completes una serie.</p>
-                <div class="grid grid-cols-4 gap-2">
-                    <button onclick="setDefaultRest(60)" class="default-rest-btn py-2.5 rounded-xl bg-zinc-800 text-xs font-bold text-zinc-300" data-sec="60">60s</button>
-                    <button onclick="setDefaultRest(90)" class="default-rest-btn py-2.5 rounded-xl bg-zinc-800 text-xs font-bold text-zinc-300" data-sec="90">90s</button>
-                    <button onclick="setDefaultRest(120)" class="default-rest-btn py-2.5 rounded-xl bg-zinc-800 text-xs font-bold text-zinc-300" data-sec="120">2m</button>
-                    <button onclick="setDefaultRest(180)" class="default-rest-btn py-2.5 rounded-xl bg-zinc-800 text-xs font-bold text-zinc-300" data-sec="180">3m</button>
+                <h3 class="text-sm font-bold text-white mb-1">Descanso entre series</h3>
+                <p class="text-xs text-zinc-400 mb-3">El mismo entre series y al final de cada ejercicio. Empieza solo al marcar la serie.</p>
+                <div class="flex items-center gap-2">
+                    <button onclick="adjustDefaultRest(-10)" class="w-20 py-2.5 rounded-xl bg-zinc-800 text-sm font-bold text-zinc-200 active:scale-95 transition">−10 s</button>
+                    <span id="default-rest-display" class="flex-1 text-center text-2xl font-mono font-extrabold text-emerald-400">02:00</span>
+                    <button onclick="adjustDefaultRest(10)" class="w-20 py-2.5 rounded-xl bg-zinc-800 text-sm font-bold text-zinc-200 active:scale-95 transition">+10 s</button>
                 </div>
+                <button onclick="testBellSound()" class="w-full mt-3 py-2.5 rounded-xl bg-zinc-800 border border-zinc-700 text-white text-xs font-bold active:scale-95 transition">
+                    🔔 Probar sonido de fin de descanso
+                </button>
+                <p class="text-[11px] text-zinc-500 mt-2">Con el iPhone en modo silencio no suena. Con la app cerrada o en segundo plano, avisa al volver a abrirla.</p>
             </div>
 
             <!-- Importar de Strong -->
@@ -417,11 +462,13 @@
             </div>
         </div>
     </main>
+    </div><!-- /app-scroll -->
 
     <!-- ===================================================================== -->
     <!-- TEMPORIZADOR DE DESCANSO FLOTANTE (STICKY BAR)                        -->
     <!-- ===================================================================== -->
-    <div id="rest-timer-bar" class="fixed left-1/2 -translate-x-1/2 w-[94%] max-w-lg bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3 shadow-2xl z-30 transition-all duration-300 translate-y-32 opacity-0 pointer-events-none" style="bottom: calc(74px + var(--sab));">
+    <!-- Flota sobre la lista (dentro de #app-body), justo encima de la barra inferior -->
+    <div id="rest-timer-bar" class="absolute left-1/2 -translate-x-1/2 w-[94%] max-w-lg bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3 shadow-2xl z-30 transition-all duration-300 translate-y-32 opacity-0 pointer-events-none" style="bottom: 10px;">
         <div class="flex items-center justify-between gap-2">
             <!-- Tiempo restante -->
             <div class="flex items-center gap-2.5">
@@ -436,12 +483,12 @@
 
             <!-- Controles rápidos -->
             <div class="flex items-center gap-1.5">
-                <button onclick="adjustTimer(-15)" class="px-2.5 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold active:scale-90 transition">-15s</button>
-                <button onclick="adjustTimer(15)" class="px-2.5 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold active:scale-90 transition">+15s</button>
+                <button onclick="adjustTimer(-10)" class="px-2.5 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold active:scale-90 transition">−10s</button>
+                <button onclick="adjustTimer(10)" class="px-2.5 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold active:scale-90 transition">+10s</button>
                 <button id="timer-toggle-btn" onclick="toggleTimerPause()" class="p-2 rounded-xl bg-emerald-500 text-zinc-950 font-bold active:scale-90 transition" title="Pausar/Reanudar">
                     <svg id="timer-pause-icon" class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
                 </button>
-                <button onclick="stopAndHideTimer()" class="p-2 rounded-xl bg-zinc-800 text-zinc-400 hover:text-white active:scale-90 transition" title="Cerrar">
+                <button onclick="skipRest()" class="p-2 rounded-xl bg-zinc-800 text-zinc-400 hover:text-white active:scale-90 transition" title="Saltar descanso">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
@@ -451,11 +498,13 @@
             <div id="timer-progress-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 100%"></div>
         </div>
     </div>
+    </div><!-- /app-body -->
 
     <!-- ===================================================================== -->
     <!-- BARRA DE NAVEGACIÓN INFERIOR (ESTILO IOS TAB BAR)                     -->
+    <!-- Va en el flujo normal, debajo de #app-body: no puede quedarse a media pantalla -->
     <!-- ===================================================================== -->
-    <nav class="fixed bottom-0 left-0 right-0 bg-zinc-950/90 backdrop-blur-lg border-t border-zinc-800/80 z-40" style="padding-bottom: var(--sab);">
+    <nav class="relative shrink-0 bg-zinc-950 border-t border-zinc-800/80 z-40" style="padding-bottom: var(--sab);">
         <div class="max-w-lg mx-auto flex justify-around items-center h-16 px-2">
             <button onclick="switchTab('workout')" id="nav-workout" class="nav-btn flex flex-col items-center justify-center w-full h-full text-emerald-400 transition">
                 <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h2m14 0h2M5 10v4a1 1 0 001 1h1a1 1 0 001-1v-4a1 1 0 00-1-1H6a1 1 0 00-1 1zm11 0v4a1 1 0 001 1h1a1 1 0 001-1v-4a1 1 0 00-1-1h-1a1 1 0 00-1 1zM8 12h8"></path></svg>
@@ -801,7 +850,11 @@ var IronCore = (function () {
         var inQ = false;
         for (var i = 0; i < line.length; i++) {
             var ch = line[i];
-            if (ch === '"') inQ = !inQ;
+            if (ch === '"') {
+                // "" dentro de un campo entre comillas es una comilla literal (R15)
+                if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+                else inQ = !inQ;
+            }
             else if (ch === sep && !inQ) { res.push(cur); cur = ''; }
             else cur += ch;
         }
@@ -809,9 +862,30 @@ var IronCore = (function () {
         return res.map(function (v) { return v.trim(); });
     }
 
+    // Parte el CSV en filas sin cortar los saltos de línea que van dentro de
+    // comillas (una nota de Strong con varias líneas, por ejemplo)
+    function splitCSVRecords(text) {
+        var out = [];
+        var cur = '';
+        var inQ = false;
+        for (var i = 0; i < text.length; i++) {
+            var ch = text[i];
+            if (ch === '"') inQ = !inQ; // "" cambia dos veces: se queda igual
+            if (!inQ && (ch === '\n' || ch === '\r')) {
+                if (ch === '\r' && text[i + 1] === '\n') i++;
+                out.push(cur);
+                cur = '';
+                continue;
+            }
+            cur += ch;
+        }
+        out.push(cur);
+        return out;
+    }
+
     // Exportación CSV completa de Strong (Ajustes → Exportar datos)
     function parseStrongCSV(text) {
-        var lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).filter(function (l) { return l.trim(); });
+        var lines = splitCSVRecords(String(text || '').replace(/^﻿/, '')).filter(function (l) { return l.trim(); });
         if (lines.length < 2) return [];
         var sep = lines[0].indexOf(';') >= 0 ? ';' : ',';
         var headers = parseCSVLine(lines[0], sep);
@@ -923,16 +997,17 @@ var IronCore = (function () {
         return routine;
     }
 
+    // Un mismo entreno de Strong se reconoce por fecha y hora al minuto: el texto compartido
+    // no trae segundos y el CSV sí (strong_YYYY-MM-DDTHH:MM)
+    function minuteKey(id) {
+        return String(id).indexOf('strong_') === 0 ? String(id).slice(0, 23) : null;
+    }
+
     function mergeStrongRecords(history, records) {
         var out = history.slice();
         var added = 0;
         var updated = 0;
         var unknown = [];
-        // Un mismo entreno de Strong se reconoce por fecha y hora al minuto: el texto compartido
-        // no trae segundos y el CSV sí (strong_YYYY-MM-DDTHH:MM)
-        function minuteKey(id) {
-            return String(id).indexOf('strong_') === 0 ? String(id).slice(0, 23) : null;
-        }
         records.forEach(function (rec) {
             var found = -1;
             var key = minuteKey(rec.id);
@@ -957,8 +1032,18 @@ var IronCore = (function () {
         return { history: out, added: added, updated: updated, unknownNames: unknown };
     }
 
+    // Añade las sesiones originales de Strong que falten. Nunca sustituye una que ya
+    // esté: puede ser una versión más completa reimportada después (CSV con duración).
     function withStrongSeed(history) {
-        return mergeStrongRecords(history || [], STRONG_SEED.map(convertStrongSession)).history;
+        var out = (history || []).slice();
+        var have = {};
+        out.forEach(function (r) { var k = minuteKey(r.id); if (k) have[k] = true; });
+        STRONG_SEED.forEach(function (sess) {
+            var rec = convertStrongSession(sess);
+            if (!have[minuteKey(rec.id)]) out.push(rec);
+        });
+        out.sort(byDateDesc);
+        return out;
     }
 
     var DATA_VERSION = 2;
@@ -1055,12 +1140,16 @@ var IronCore = (function () {
     function exerciseSeries(history, name) {
         var points = [];
         var pr = 0;
+        var prReps = 0;
         var totalVol = 0;
+        var totalReps = 0;
         history.slice().sort(byDateAsc).forEach(function (r) {
             var matched = (r.exercises || []).filter(function (ex) { return ex.name === name; });
             if (!matched.length) return;
             var maxW = 0;
+            var maxReps = 0;
             var vol = 0;
+            var reps = 0;
             var sets = 0;
             var parts = [];
             matched.forEach(function (ex) {
@@ -1068,21 +1157,33 @@ var IronCore = (function () {
                     var w = Number(s.weight) || 0;
                     var rp = Number(s.reps) || 0;
                     if (w > maxW) maxW = w;
+                    if (rp > maxReps) maxReps = rp;
                     vol += w * rp;
+                    reps += rp;
                     sets++;
-                    parts.push(w + 'kg×' + rp + (s.note ? ' [' + s.note + ']' : ''));
+                    parts.push((w ? w + 'kg×' + rp : rp + ' reps') + (s.note ? ' [' + s.note + ']' : ''));
                 });
             });
             if (maxW > pr) pr = maxW;
+            if (maxReps > prReps) prReps = maxReps;
             totalVol += vol;
-            points.push({ date: r.date, label: dayLabel(r.date), maxW: maxW, vol: vol, sets: sets, detail: parts.join(' · ') });
+            totalReps += reps;
+            points.push({ date: r.date, label: dayLabel(r.date), maxW: maxW, maxReps: maxReps, vol: vol, reps: reps, sets: sets, detail: parts.join(' · ') });
         });
+        var first = points[0];
+        var last = points[points.length - 1];
         return {
             points: points,
             pr: pr,
-            firstMax: points.length ? points[0].maxW : 0,
-            lastMax: points.length ? points[points.length - 1].maxW : 0,
-            totalVol: totalVol
+            firstMax: first ? first.maxW : 0,
+            lastMax: last ? last.maxW : 0,
+            totalVol: totalVol,
+            // Sin peso (flexiones, elevación de rodillas…): se mide en repeticiones
+            bodyweight: points.length > 0 && pr === 0 && prReps > 0,
+            prReps: prReps,
+            firstMaxReps: first ? first.maxReps : 0,
+            lastMaxReps: last ? last.maxReps : 0,
+            totalReps: totalReps
         };
     }
 
@@ -1149,7 +1250,184 @@ var IronCore = (function () {
         });
     }
 
+    // ----- Renombrar un ejercicio en todo el historial y la rutina -----
+    function cloneJSON(v) { return JSON.parse(JSON.stringify(v)); }
+
+    function renameExercise(routine, history, oldName, newName) {
+        var merged = false;
+        var sessions = 0;
+        var outHistory = cloneJSON(history).map(function (r) {
+            var touched = false;
+            (r.exercises || []).forEach(function (ex) {
+                if (ex.name === newName) merged = true;
+                if (ex.name === oldName) {
+                    if (!ex.group) ex.group = groupForExercise(oldName);
+                    ex.name = newName;
+                    touched = true;
+                }
+            });
+            if (touched) sessions++;
+            return r;
+        });
+        var outRoutine = cloneJSON(routine);
+        outRoutine.forEach(function (day) {
+            day.exercises.forEach(function (ex) {
+                if (ex.name === oldName) {
+                    if (!ex.group) ex.group = groupForExercise(oldName);
+                    ex.name = newName;
+                }
+            });
+        });
+        return { routine: outRoutine, history: outHistory, sessions: sessions, merged: merged };
+    }
+
+    // Aplica los cambios de nombre guardados (antiguo → nuevo) a registros recién
+    // importados de Strong, para que no vuelva a aparecer el nombre antiguo.
+    function resolveRename(name, renames) {
+        var seen = {};
+        while (renames && Object.prototype.hasOwnProperty.call(renames, name) && !seen[name]) {
+            seen[name] = true;
+            name = renames[name];
+        }
+        return name;
+    }
+
+    // ---- Dibujos de los ejercicios (carpeta ejercicios/, un .webp por ejercicio) ----
+    // Nombre de archivo: el nombre original del ejercicio en minúsculas, sin tildes
+    // y con guiones. Solo se muestran los que están en esta lista.
+    var EXERCISE_IMAGES = [
+        'prensa', 'press-de-pecho-en-maquina', 'aperturas-con-banda-polea',
+        'press-inclinado-con-mancuernas', 'press-banca-en-multipower', 'flexiones',
+        'crunch-en-maquina', 'elevacion-de-rodillas-silla', 'extension-de-cuadriceps',
+        'gemelos-en-prensa', 'aductores-en-maquina', 'abductores-en-maquina',
+        'curl-femoral-sentado', 'curl-femoral-tumbado', 'jalon-agarre-neutro',
+        'jalon-agarre-prono-abierto', 'pullover-en-polea', 'remo-sentado-en-maquina',
+        'remo-sentado-en-polea', 'remo-a-una-mano-con-mancuerna', 'hiperextensiones-en-maquina',
+        'triceps-en-polea-barra-recta', 'extension-de-triceps-en-polea', 'patada-de-triceps-en-polea',
+        'fondos-de-triceps', 'curl-de-biceps-con-mancuernas', 'curl-predicador-en-maquina',
+        'curl-de-biceps-en-polea', 'press-de-hombro-en-maquina', 'elevaciones-laterales',
+        'remo-al-menton', 'elevacion-frontal-con-disco', 'press-militar-en-multipower',
+        'pajaros-con-mancuernas', 'press-inclinado-con-barra',
+        // Del catálogo, fuera de la rutina
+        'press-banca-con-barra', 'cruces-en-polea', 'press-inclinado-en-multipower',
+        'prensa-sentado-en-maquina', 'sentadilla-hack', 'jalon-en-maquina',
+        'press-arnold', 'encogimientos-con-mancuernas', 'triceps-en-polea-con-cuerda',
+        // Hechos con Gemini (400 px)
+        'curl-martillo-con-mancuernas', 'hip-thrust-con-barra', 'extension-de-triceps',
+        'patada-de-triceps-con-mancuerna', 'curl-predicador-con-mancuerna'
+    ];
+
+    function exerciseSlug(name) {
+        return String(name || '').toLowerCase()
+            .normalize('NFD').replace(/[̀-ͯ]/g, '')
+            .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    }
+
+    // Dibujo de un ejercicio: por su nombre o, si se renombró, por su nombre antiguo
+    function imageForExercise(name, renames) {
+        var own = exerciseSlug(name);
+        if (EXERCISE_IMAGES.indexOf(own) >= 0) return own;
+        var olds = Object.keys(renames || {});
+        for (var i = 0; i < olds.length; i++) {
+            if (resolveRename(olds[i], renames) !== name) continue;
+            var s = exerciseSlug(olds[i]);
+            if (EXERCISE_IMAGES.indexOf(s) >= 0) return s;
+        }
+        return null;
+    }
+
+    function applyRenames(records, renames) {
+        if (!renames || !Object.keys(renames).length) return records;
+        return records.map(function (r) {
+            var c = cloneJSON(r);
+            (c.exercises || []).forEach(function (ex) {
+                var to = resolveRename(ex.name, renames);
+                if (to !== ex.name) {
+                    if (!ex.group) ex.group = groupForExercise(ex.name);
+                    ex.name = to;
+                }
+            });
+            return c;
+        });
+    }
+
+    // ----- Relojes (descanso y sesión) -----
+    // Se guarda la hora de fin, no un contador: así no importa que el móvil
+    // pare los temporizadores en segundo plano ni que recargue la app.
+    var REST_MIN_SECONDS = 5;
+
+    // target: a qué serie pertenece el descanso ({ dayIndex, exerciseId, setIndex }) o null
+    function restStart(seconds, now, target) {
+        return { total: seconds, endAt: now + seconds * 1000, pausedMs: null, notified: false, target: target || null };
+    }
+
+    function restWith(r, changes) {
+        var out = { total: r.total, endAt: r.endAt, pausedMs: r.pausedMs, notified: r.notified, target: r.target || null };
+        Object.keys(changes).forEach(function (k) { out[k] = changes[k]; });
+        return out;
+    }
+
+    function restRemainingMs(r, now) {
+        if (r.pausedMs != null) return r.pausedMs;
+        return Math.max(0, r.endAt - now);
+    }
+
+    function restRemaining(r, now) {
+        return Math.ceil(restRemainingMs(r, now) / 1000);
+    }
+
+    function restPause(r, now) {
+        if (r.pausedMs != null) return r;
+        return restWith(r, { pausedMs: restRemainingMs(r, now) });
+    }
+
+    function restResume(r, now) {
+        if (r.pausedMs == null) return r;
+        return restWith(r, { endAt: now + r.pausedMs, pausedMs: null });
+    }
+
+    function restAdjust(r, deltaSeconds, now) {
+        var ms = Math.max(REST_MIN_SECONDS * 1000, restRemainingMs(r, now) + deltaSeconds * 1000);
+        var total = Math.max(r.total, Math.ceil(ms / 1000));
+        if (r.pausedMs != null) return restWith(r, { total: total, pausedMs: ms, notified: false });
+        return restWith(r, { total: total, endAt: now + ms, pausedMs: null, notified: false });
+    }
+
+    function sessionNew() {
+        return { accumMs: 0, runningSince: null };
+    }
+
+    function sessionElapsed(s, now) {
+        var ms = s.accumMs + (s.runningSince != null ? Math.max(0, now - s.runningSince) : 0);
+        return Math.floor(ms / 1000);
+    }
+
+    function sessionStart(s, now) {
+        if (s.runningSince != null) return s;
+        return { accumMs: s.accumMs, runningSince: now };
+    }
+
+    function sessionPause(s, now) {
+        if (s.runningSince == null) return s;
+        return { accumMs: s.accumMs + Math.max(0, now - s.runningSince), runningSince: null };
+    }
+
     return {
+        renameExercise: renameExercise,
+        applyRenames: applyRenames,
+        resolveRename: resolveRename,
+        EXERCISE_IMAGES: EXERCISE_IMAGES,
+        exerciseSlug: exerciseSlug,
+        imageForExercise: imageForExercise,
+        restStart: restStart,
+        restRemaining: restRemaining,
+        restPause: restPause,
+        restResume: restResume,
+        restAdjust: restAdjust,
+        sessionNew: sessionNew,
+        sessionElapsed: sessionElapsed,
+        sessionStart: sessionStart,
+        sessionPause: sessionPause,
         filterByPeriod: filterByPeriod,
         computeStats: computeStats,
         volumeByGroup: volumeByGroup,
@@ -1247,41 +1525,92 @@ var IronCore = (function () {
             routine: [],
             history: [],
             settings: {
-                defaultRestSeconds: 90
+                defaultRestSeconds: 120
             },
             activeDayIndex: 0
         };
 
         // Variables del cronómetro manual de sesión
-        let sessionElapsedSeconds = 0;
-        let sessionRunning = false;
-        let sessionLastTick = null;
+        // (guardan la hora real en localStorage: sobreviven al segundo plano y a una recarga)
+        const TIMERS_KEY = 'ironlog_timers_v1';
+        let sessionClock = IronCore.sessionNew();
 
         // Variables de control para modales y temporizador de descanso
         let editingExerciseId = null;
         let selectedInitialSets = 4;
         let confirmCallback = null;
 
-        let restInterval = null;
-        let restTotalSeconds = 90;
-        let restRemainingSeconds = 90;
-        let restPaused = false;
+        let restState = null;         // { total, endAt, pausedMs, notified } o null
+        let restHideTimeout = null;   // ocultar la barra 2,5 s después de terminar
+
+        function saveTimers() {
+            try {
+                localStorage.setItem(TIMERS_KEY, JSON.stringify({ session: sessionClock, rest: restState }));
+            } catch (e) { /* sin espacio: el reloj sigue funcionando en memoria */ }
+        }
+
+        // Recupera los relojes tras una recarga de la app (iOS la recarga a veces al volver)
+        function loadTimers() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(TIMERS_KEY) || 'null');
+                if (saved && saved.session && typeof saved.session.accumMs === 'number') {
+                    sessionClock = saved.session;
+                }
+                const r = saved && saved.rest;
+                if (r && typeof r.endAt === 'number' && typeof r.total === 'number' && !r.notified) {
+                    const late = r.pausedMs == null ? (Date.now() - r.endAt) / 1000 : -1;
+                    // Un descanso que acabó hace más de 10 min ya no interesa
+                    if (late < 600) {
+                        restState = r;
+                        showRestBar();
+                        refreshRestLine(r.target);
+                    }
+                }
+            } catch (e) {
+                console.warn('No se pudieron recuperar los relojes:', e);
+            }
+            saveTimers();
+        }
 
         /**
          * Inicializa los datos cargando desde localStorage o usando los valores por defecto
          */
+        // Lee una clave guardada. Si está dañada, NO se pierde: se copia tal cual a
+        // "<clave>_danado_<fecha>" antes de seguir con el valor por defecto.
+        const damagedKeys = [];
+        function readStoredJSON(key, fallback, isValid) {
+            const raw = localStorage.getItem(key);
+            if (raw === null) return fallback;
+            try {
+                const value = JSON.parse(raw);
+                if (isValid && !isValid(value)) throw new Error('formato inesperado');
+                return value;
+            } catch (e) {
+                try { localStorage.setItem(`${key}_danado_${todayStamp()}`, raw); } catch (_) { /* sin espacio */ }
+                damagedKeys.push(key);
+                console.error(`Datos dañados en ${key}:`, e);
+                return fallback;
+            }
+        }
+
         function loadState() {
             try {
-                const savedRoutine = localStorage.getItem(STORAGE_KEYS.ROUTINE);
-                const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
-                const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
                 const savedDay = localStorage.getItem(STORAGE_KEYS.ACTIVE_DAY);
 
                 const savedVersion = parseInt(localStorage.getItem(STORAGE_KEYS.DATA_VERSION) || '0', 10) || 0;
 
-                appState.routine = savedRoutine ? JSON.parse(savedRoutine) : JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
-                appState.history = savedHistory ? JSON.parse(savedHistory) : [];
-                if (savedSettings) appState.settings = { ...appState.settings, ...JSON.parse(savedSettings) };
+                appState.routine = readStoredJSON(STORAGE_KEYS.ROUTINE, null, v => Array.isArray(v) && v.length > 0)
+                    || IronCore.refreshPrevMarks(JSON.parse(JSON.stringify(DEFAULT_ROUTINE)), []);
+                appState.history = readStoredJSON(STORAGE_KEYS.HISTORY, [], Array.isArray);
+                const savedSettings = readStoredJSON(STORAGE_KEYS.SETTINGS, {}, v => v && typeof v === 'object');
+                appState.settings = { ...appState.settings, ...savedSettings };
+                if (!(Number(appState.settings.defaultRestSeconds) > 0)) appState.settings.defaultRestSeconds = 120;
+                // Mejora 5: descanso genérico de 2 min, también en móviles con otro valor guardado (una sola vez)
+                if (!appState.settings.rest120Applied) {
+                    appState.settings.defaultRestSeconds = 120;
+                    appState.settings.rest120Applied = true;
+                    saveSettings();
+                }
                 if (savedDay !== null) {
                     const parsedDay = parseInt(savedDay, 10);
                     if (!isNaN(parsedDay) && parsedDay >= 0) appState.activeDayIndex = parsedDay;
@@ -1307,9 +1636,18 @@ var IronCore = (function () {
                     localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, String(appState.activeDayIndex));
                     localStorage.setItem(STORAGE_KEYS.DATA_VERSION, String(IronCore.DATA_VERSION));
                 }
+
+                if (damagedKeys.length) {
+                    // Al menos se recupera el historial de Strong que viene con la app
+                    if (damagedKeys.includes(STORAGE_KEYS.HISTORY)) appState.history = withSeedAndRenames(appState.history);
+                    showToast('Había datos dañados. Se guardó una copia aparte; restaura tu último Backup JSON en Ajustes', 'error');
+                }
             } catch (error) {
                 console.error('Error cargando datos de localStorage:', error);
-                appState.routine = JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
+                if (!Array.isArray(appState.routine) || !appState.routine.length) {
+                    appState.routine = JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
+                }
+                if (!Array.isArray(appState.history)) appState.history = [];
             }
         }
 
@@ -1340,9 +1678,14 @@ var IronCore = (function () {
         /**
          * 4. CRONÓMETRO MANUAL DE SESIÓN (EMPEZAR / PAUSAR / SEGUIR / REINICIAR)
          */
+        function sessionIsRunning() {
+            return sessionClock.runningSince != null;
+        }
+
         function updateSessionClockUI() {
-            const mins = Math.floor(sessionElapsedSeconds / 60).toString().padStart(2, '0');
-            const secs = (sessionElapsedSeconds % 60).toString().padStart(2, '0');
+            const elapsed = IronCore.sessionElapsed(sessionClock, Date.now());
+            const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const secs = (elapsed % 60).toString().padStart(2, '0');
             const displayEl = document.getElementById('session-duration');
             const btnEl = document.getElementById('session-toggle-btn');
 
@@ -1351,10 +1694,10 @@ var IronCore = (function () {
             }
 
             if (btnEl) {
-                if (sessionRunning) {
+                if (sessionIsRunning()) {
                     btnEl.textContent = 'Pausar';
                     btnEl.className = 'px-2.5 py-1.5 rounded-lg bg-amber-500 text-zinc-950 text-[11px] font-extrabold active:scale-95 transition';
-                } else if (sessionElapsedSeconds > 0) {
+                } else if (elapsed > 0) {
                     btnEl.textContent = 'Seguir';
                     btnEl.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-500 text-zinc-950 text-[11px] font-extrabold active:scale-95 transition';
                 } else {
@@ -1365,40 +1708,43 @@ var IronCore = (function () {
         }
 
         function toggleSessionTimer() {
-            if (sessionRunning) {
-                // Pausar cronómetro
-                sessionRunning = false;
-                sessionLastTick = null;
+            const now = Date.now();
+            if (sessionIsRunning()) {
+                sessionClock = IronCore.sessionPause(sessionClock, now);
                 showToast('Cronómetro en pausa');
             } else {
-                // Iniciar o reanudar cronómetro
-                sessionRunning = true;
-                sessionLastTick = Date.now();
-                showToast(sessionElapsedSeconds === 0 ? '¡Entrenamiento iniciado!' : 'Cronómetro reanudado');
+                const fresh = IronCore.sessionElapsed(sessionClock, now) === 0;
+                sessionClock = IronCore.sessionStart(sessionClock, now);
+                showToast(fresh ? '¡Entrenamiento iniciado!' : 'Cronómetro reanudado');
             }
+            saveTimers();
             updateSessionClockUI();
         }
 
         function resetSessionTimer() {
-            sessionRunning = false;
-            sessionElapsedSeconds = 0;
-            sessionLastTick = null;
+            sessionClock = IronCore.sessionNew();
+            saveTimers();
             updateSessionClockUI();
             showToast('Cronómetro reiniciado a 00:00');
         }
 
-        function startSessionClockLoop() {
-            setInterval(() => {
-                if (sessionRunning && sessionLastTick) {
-                    const now = Date.now();
-                    const deltaSec = Math.floor((now - sessionLastTick) / 1000);
-                    if (deltaSec >= 1) {
-                        sessionElapsedSeconds += deltaSec;
-                        sessionLastTick += deltaSec * 1000;
-                        updateSessionClockUI();
-                    }
-                }
-            }, 250);
+        // Un solo bucle para los dos relojes. Siempre se recalcula con la hora real,
+        // así que da igual cuántos tics se salte el móvil en segundo plano.
+        function tickClocks() {
+            updateSessionClockUI();
+            tickRest();
+        }
+
+        function startClockLoop() {
+            setInterval(tickClocks, 250);
+            // Al desplazar la lista, la barra flotante aparece o se va en el acto
+            document.getElementById('app-scroll').addEventListener('scroll', updateFloatingBar, { passive: true });
+            // Al volver a la app: recalcular en el acto y reactivar el audio
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') tickClocks();
+            });
+            window.addEventListener('pageshow', tickClocks);
+            window.addEventListener('focus', tickClocks);
         }
 
         /**
@@ -1419,8 +1765,8 @@ var IronCore = (function () {
                 }`;
 
                 btn.innerHTML = `
-                    <span class="text-xs font-extrabold tracking-tight">${day.shortName}</span>
-                    <span class="text-[10px] font-semibold truncate max-w-[62px] ${isActive ? 'text-zinc-900' : 'text-zinc-500'}">${day.focus}</span>
+                    <span class="text-xs font-extrabold tracking-tight">${escapeHtml(day.shortName)}</span>
+                    <span class="text-[10px] font-semibold truncate max-w-[62px] ${isActive ? 'text-zinc-900' : 'text-zinc-500'}">${escapeHtml(day.focus)}</span>
                 `;
                 container.appendChild(btn);
             });
@@ -1450,22 +1796,152 @@ var IronCore = (function () {
             renderWorkoutDay();
         }
 
+        /**
+         * Mejora 5: línea de descanso debajo de cada serie (la de la última serie es el
+         * descanso del final del ejercicio). Tres estados: en reposo, en marcha y hecho.
+         */
+        function restLineId(exerciseId, setIndex) {
+            return `rl-${exerciseId}-${setIndex}`;
+        }
+
+        function restIsRunningFor(exerciseId, setIndex) {
+            const t = restState && !restState.notified && restState.target;
+            return !!t && t.dayIndex === appState.activeDayIndex && t.exerciseId === exerciseId && t.setIndex === setIndex;
+        }
+
+        function restLineHTML(ex, setIndex, set) {
+            const id = restLineId(ex.id, setIndex);
+            if (restIsRunningFor(ex.id, setIndex)) {
+                const remaining = IronCore.restRemaining(restState, Date.now());
+                const pct = Math.min(100, Math.max(0, remaining / restState.total * 100));
+                const paused = restState.pausedMs != null;
+                return `
+                    <div id="${id}" class="rounded-xl bg-emerald-500/10 border border-emerald-500/40 px-2 py-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="adjustTimer(-10)" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-bold active:scale-90 transition">−10 s</button>
+                            <button onclick="toggleTimerPause()" class="flex-1 flex items-center justify-center gap-1.5 py-1 active:scale-95 transition" title="Pausar / seguir">
+                                <span id="rest-line-time" class="font-mono font-extrabold text-lg text-emerald-300">${formatClock(remaining)}</span>
+                                <span id="rest-line-state" class="text-[10px] font-bold uppercase text-amber-400">${paused ? 'pausa' : ''}</span>
+                            </button>
+                            <button onclick="adjustTimer(10)" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-bold active:scale-90 transition">+10 s</button>
+                            <button onclick="skipRest()" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-400 text-xs font-bold active:scale-90 transition">Saltar</button>
+                        </div>
+                        <div class="h-1 mt-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                            <div id="rest-line-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: ${pct}%"></div>
+                        </div>
+                    </div>`;
+            }
+            const done = !!set.restDone;
+            const color = done ? 'text-emerald-500/80' : 'text-zinc-500';
+            const line = done ? 'bg-emerald-500/30' : 'bg-zinc-800';
+            const label = done ? '✓ Descanso hecho' : `⏱ ${formatClock(defaultRest())}`;
+            return `
+                <div id="${id}" class="flex items-center gap-2 px-2 text-[11px] font-semibold ${color}">
+                    <div class="flex-1 h-px ${line}"></div>
+                    <span>${label}</span>
+                    <div class="flex-1 h-px ${line}"></div>
+                </div>`;
+        }
+
+        // Redibuja solo una línea (sin tocar las casillas: no se cierra el teclado)
+        function refreshRestLine(target) {
+            if (!target || target.dayIndex !== appState.activeDayIndex) return;
+            const day = appState.routine[target.dayIndex];
+            const ex = day && day.exercises.find(e => e.id === target.exerciseId);
+            const el = document.getElementById(restLineId(target.exerciseId, target.setIndex));
+            if (ex && ex.sets[target.setIndex] && el) el.outerHTML = restLineHTML(ex, target.setIndex, ex.sets[target.setIndex]);
+        }
+
+        function markRestDone(target) {
+            if (!target) return;
+            const day = appState.routine[target.dayIndex];
+            const ex = day && day.exercises.find(e => e.id === target.exerciseId);
+            const set = ex && ex.sets[target.setIndex];
+            if (set && set.completed) {
+                set.restDone = true;
+                saveRoutine();
+            }
+        }
+
+        function setRowId(exerciseId, setIndex) {
+            return `sr-${exerciseId}-${setIndex}`;
+        }
+
+        // Una fila de serie (sin su línea de descanso): se usa al dibujar el día
+        // y al marcar una serie, para cambiar solo esa fila (R13)
+        function setRowHTML(ex, set, setIndex) {
+            const prevText = (set.prevWeight || set.prevReps)
+                ? `${escapeHtml(set.prevWeight || '0')}kg × ${escapeHtml(set.prevReps || '0')}`
+                : '—';
+
+            const rowBg = set.completed
+                ? 'bg-emerald-950/35 border-emerald-500/30'
+                : 'bg-zinc-950/60 border-zinc-800/70';
+
+            return `
+                <div id="${setRowId(ex.id, setIndex)}" class="grid grid-cols-12 gap-1.5 items-center p-2 rounded-xl border ${rowBg} transition-colors">
+                    <!-- Número de serie -->
+                    <div class="col-span-1 text-center">
+                        <span class="text-xs font-extrabold ${set.completed ? 'text-emerald-400' : 'text-zinc-500'}">${setIndex + 1}</span>
+                    </div>
+
+                    <!-- Referencia Anterior -->
+                    <div class="col-span-3 text-center">
+                        <span class="text-[11px] font-medium text-zinc-400 bg-zinc-900 px-1 py-1 rounded-lg block truncate">${prevText}</span>
+                    </div>
+
+                    <!-- Input Peso (kg) -->
+                    <div class="col-span-3">
+                        <input type="number" inputmode="decimal" step="0.5"
+                            value="${escapeHtml(set.weight)}"
+                            placeholder="${escapeHtml(set.prevWeight || 'kg')}"
+                            oninput="updateSetField('${ex.id}', ${setIndex}, 'weight', this.value)"
+                            class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <!-- Input Repeticiones -->
+                    <div class="col-span-3">
+                        <input type="number" inputmode="numeric"
+                            value="${escapeHtml(set.reps)}"
+                            placeholder="${escapeHtml(set.prevReps || 'reps')}"
+                            oninput="updateSetField('${ex.id}', ${setIndex}, 'reps', this.value)"
+                            class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <!-- Botón Check Completar Serie -->
+                    <div class="col-span-2 flex justify-end">
+                        <button onclick="toggleSetComplete('${ex.id}', ${setIndex})"
+                            class="w-10 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90 ${
+                                set.completed
+                                    ? 'bg-emerald-500 text-zinc-950 shadow-md shadow-emerald-500/25'
+                                    : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
+                            }">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateDayProgress() {
+            const day = appState.routine[appState.activeDayIndex];
+            if (!day) return;
+            let totalSets = 0;
+            let completedSets = 0;
+            day.exercises.forEach(ex => ex.sets.forEach(s => {
+                totalSets++;
+                if (s.completed) completedSets++;
+            }));
+            document.getElementById('day-progress-text').textContent = `${completedSets} de ${totalSets} series completadas`;
+        }
+
         function renderWorkoutDay() {
             const day = appState.routine[appState.activeDayIndex];
             if (!day) return;
 
             document.getElementById('current-day-subtitle').textContent = `${day.shortName} • ${day.focus}`;
             document.getElementById('day-title-banner').textContent = day.title;
-
-            let totalSets = 0;
-            let completedSets = 0;
-            day.exercises.forEach(ex => {
-                ex.sets.forEach(s => {
-                    totalSets++;
-                    if (s.completed) completedSets++;
-                });
-            });
-            document.getElementById('day-progress-text').textContent = `${completedSets} de ${totalSets} series completadas`;
+            updateDayProgress();
 
             const container = document.getElementById('exercises-container');
             container.innerHTML = '';
@@ -1491,64 +1967,20 @@ var IronCore = (function () {
 
                 let setsHTML = '';
                 ex.sets.forEach((set, setIndex) => {
-                    const prevText = (set.prevWeight || set.prevReps)
-                        ? `${set.prevWeight || '0'}kg × ${set.prevReps || '0'}`
-                        : '—';
-
-                    const rowBg = set.completed
-                        ? 'bg-emerald-950/35 border-emerald-500/30'
-                        : 'bg-zinc-950/60 border-zinc-800/70';
-
-                    setsHTML += `
-                        <div class="grid grid-cols-12 gap-1.5 items-center p-2 rounded-xl border ${rowBg} transition-colors">
-                            <!-- Número de serie -->
-                            <div class="col-span-1 text-center">
-                                <span class="text-xs font-extrabold ${set.completed ? 'text-emerald-400' : 'text-zinc-500'}">${setIndex + 1}</span>
-                            </div>
-
-                            <!-- Referencia Anterior -->
-                            <div class="col-span-3 text-center">
-                                <span class="text-[11px] font-medium text-zinc-400 bg-zinc-900 px-1 py-1 rounded-lg block truncate">${prevText}</span>
-                            </div>
-
-                            <!-- Input Peso (kg) -->
-                            <div class="col-span-3">
-                                <input type="number" inputmode="decimal" step="0.5"
-                                    value="${set.weight}"
-                                    placeholder="${set.prevWeight || 'kg'}"
-                                    onchange="updateSetField('${ex.id}', ${setIndex}, 'weight', this.value)"
-                                    class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
-                            </div>
-
-                            <!-- Input Repeticiones -->
-                            <div class="col-span-3">
-                                <input type="number" inputmode="numeric"
-                                    value="${set.reps}"
-                                    placeholder="${set.prevReps || 'reps'}"
-                                    onchange="updateSetField('${ex.id}', ${setIndex}, 'reps', this.value)"
-                                    class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
-                            </div>
-
-                            <!-- Botón Check Completar Serie -->
-                            <div class="col-span-2 flex justify-end">
-                                <button onclick="toggleSetComplete('${ex.id}', ${setIndex})"
-                                    class="w-10 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90 ${
-                                        set.completed
-                                            ? 'bg-emerald-500 text-zinc-950 shadow-md shadow-emerald-500/25'
-                                            : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
-                                    }">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
-                                </button>
-                            </div>
-                        </div>
-                    `;
+                    setsHTML += setRowHTML(ex, set, setIndex) + restLineHTML(ex, setIndex, set);
                 });
 
+                const img = exerciseImage(ex);
                 card.innerHTML = `
                     <div class="p-3 border-b border-zinc-800/80 flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${ex.name}</h3>
-                            ${ex.notes ? `<p class="text-[11px] text-zinc-400 mt-0.5">${ex.notes}</p>` : ''}
+                        <div class="min-w-0 flex items-start gap-2.5">
+                            ${img ? `<button onclick="openExerciseImage('${ex.id}')" class="shrink-0 w-11 h-11 rounded-lg overflow-hidden border border-zinc-800 bg-black active:scale-95 transition" title="Ver dibujo">
+                                <img src="ejercicios/${img}.webp" alt="" class="w-full h-full object-cover">
+                            </button>` : ''}
+                            <div class="min-w-0">
+                                <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${escapeHtml(ex.name)}</h3>
+                                ${ex.notes ? `<p class="text-[11px] text-zinc-400 mt-0.5">${escapeHtml(ex.notes)}</p>` : ''}
+                            </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                             <!-- Flechas de reordenar ejercicio -->
@@ -1603,6 +2035,16 @@ var IronCore = (function () {
                 `;
                 container.appendChild(card);
             });
+
+            // Mejora 6: también se puede añadir un ejercicio desde el final de la lista
+            const addBottom = document.createElement('button');
+            addBottom.type = 'button';
+            addBottom.onclick = openAddExerciseModal;
+            addBottom.className = 'w-full py-3.5 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/40 text-emerald-400 text-sm font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition';
+            addBottom.innerHTML = `
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                <span>Añadir ejercicio</span>`;
+            container.appendChild(addBottom);
         }
 
         /**
@@ -1629,11 +2071,23 @@ var IronCore = (function () {
                 if (!set.weight && set.prevWeight) set.weight = set.prevWeight;
                 if (!set.reps && set.prevReps) set.reps = set.prevReps;
 
-                startRestTimer(appState.settings.defaultRestSeconds);
+                set.restDone = false;
+                startRestTimer(defaultRest(), { dayIndex: appState.activeDayIndex, exerciseId, setIndex });
+            } else {
+                // Al desmarcar la serie, su descanso se anula
+                set.restDone = false;
+                if (restIsRunningFor(exerciseId, setIndex)) stopAndHideTimer();
             }
 
             saveRoutine();
-            renderWorkoutDay();
+            // Solo cambia esta fila, su línea de descanso y el contador del día:
+            // no salta el scroll ni se cierra el teclado (R13)
+            const row = document.getElementById(setRowId(exerciseId, setIndex));
+            if (!row) { renderWorkoutDay(); return; }
+            row.outerHTML = setRowHTML(ex, set, setIndex);
+            refreshRestLine({ dayIndex: appState.activeDayIndex, exerciseId, setIndex });
+            updateDayProgress();
+            updateFloatingBar();
         }
 
         function addSet(exerciseId) {
@@ -1678,7 +2132,9 @@ var IronCore = (function () {
         function renderExercisePicker() {
             const byGroup = {};
             IronCore.GROUPS.forEach(g => { byGroup[g] = new Set(); });
-            IronCore.EXERCISE_CATALOG.forEach(e => byGroup[e.group].add(e.name));
+            // Un nombre del catálogo que ya renombraste sale con su nombre nuevo
+            const renames = appState.settings.renames || {};
+            IronCore.EXERCISE_CATALOG.forEach(e => byGroup[e.group].add(IronCore.resolveRename(e.name, renames)));
             appState.routine.forEach(d => d.exercises.forEach(ex => {
                 const g = ex.group || IronCore.groupForExercise(ex.name);
                 (byGroup[g] || byGroup.Otro).add(ex.name);
@@ -1777,12 +2233,46 @@ var IronCore = (function () {
 
             if (editingExerciseId) {
                 const ex = day.exercises.find(e => e.id === editingExerciseId);
-                if (ex) {
+                if (!ex) return;
+                const oldName = ex.name;
+                ex.notes = notes;
+                ex.group = group;
+
+                const timesInHistory = oldName !== name
+                    ? appState.history.filter(h => (h.exercises || []).some(e => e.name === oldName)).length
+                    : 0;
+                if (timesInHistory === 0) {
                     ex.name = name;
-                    ex.notes = notes;
-                    ex.group = group;
+                    saveRoutine();
+                    closeExerciseModal();
+                    renderWorkoutDay();
+                    showToast('Ejercicio actualizado');
+                    return;
                 }
-                showToast('Ejercicio actualizado');
+
+                // El nombre cambia y tiene historial: preguntar si se renombra en todo
+                const exists = appState.history.some(h => (h.exercises || []).some(e => e.name === name));
+                closeExerciseModal();
+                showConfirmModal(
+                    '¿Cambiar también en el historial?',
+                    `«${oldName}» aparece en ${timesInHistory} entrenos. ` +
+                    `«En todo» lo renombra en el historial y en todos los días, conservando marcas y gráficas.` +
+                    (exists ? ` Ojo: «${name}» ya existe y se unirán los dos historiales.` : ''),
+                    () => renameEverywhere(oldName, name, group),
+                    {
+                        okText: 'En todo',
+                        cancelText: 'Solo aquí',
+                        onCancel: () => {
+                            // Conserva el dibujo del nombre antiguo
+                            if (!ex.img) ex.img = exerciseImage(ex) || undefined;
+                            ex.name = name;
+                            saveRoutine();
+                            renderWorkoutDay();
+                            showToast('Nombre cambiado solo en este día');
+                        }
+                    }
+                );
+                return;
             } else {
                 // Marcas previas desde la última vez que se hizo este ejercicio
                 const last = IronCore.lastExerciseEntry(appState.history, name);
@@ -1809,6 +2299,56 @@ var IronCore = (function () {
             saveRoutine();
             closeExerciseModal();
             renderWorkoutDay();
+        }
+
+        // Renombra en el historial y en toda la rutina, y lo recuerda para importaciones futuras de Strong
+        function renameEverywhere(oldName, newName, group) {
+            const r = IronCore.renameExercise(appState.routine, appState.history, oldName, newName);
+            appState.routine = r.routine;
+            appState.history = r.history;
+            appState.routine.forEach(d => d.exercises.forEach(e => { if (e.name === newName) e.group = group; }));
+            appState.history.forEach(h => (h.exercises || []).forEach(e => { if (e.name === newName) e.group = group; }));
+
+            const renames = { ...(appState.settings.renames || {}) };
+            renames[oldName] = newName;
+            delete renames[newName]; // si se vuelve a un nombre anterior, se quita el desvío
+            appState.settings.renames = renames;
+
+            appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
+            saveRoutine();
+            saveHistory();
+            saveSettings();
+            renderWorkoutDay();
+            showToast(`Renombrado en ${r.sessions} entrenos${r.merged ? ' (historiales unidos)' : ''}`);
+        }
+
+        // ---- Dibujos de los ejercicios (Mejora 3) ----
+        function exerciseImage(ex) {
+            if (ex.img && IronCore.EXERCISE_IMAGES.indexOf(ex.img) >= 0) return ex.img;
+            return IronCore.imageForExercise(ex.name, appState.settings.renames);
+        }
+
+        function openExerciseImage(exerciseId) {
+            const day = appState.routine[appState.activeDayIndex];
+            const ex = day && day.exercises.find(e => e.id === exerciseId);
+            const img = ex && exerciseImage(ex);
+            if (!img) return;
+            document.getElementById('image-viewer-img').src = `ejercicios/${img}.webp`;
+            document.getElementById('image-viewer-title').textContent = ex.name;
+            const v = document.getElementById('image-viewer');
+            v.classList.remove('hidden');
+            v.classList.add('flex');
+        }
+
+        function closeExerciseImage() {
+            const v = document.getElementById('image-viewer');
+            v.classList.add('hidden');
+            v.classList.remove('flex');
+        }
+
+        // Historial con las sesiones originales de Strong y los nombres ya cambiados
+        function withSeedAndRenames(history) {
+            return IronCore.applyRenames(IronCore.withStrongSeed(history), appState.settings.renames);
         }
 
         function confirmDeleteExercise(exerciseId) {
@@ -1860,9 +2400,9 @@ var IronCore = (function () {
                 '¿Finalizar entrenamiento?',
                 `Se guardarán ${completedSetsCount} series (${totalVolume.toLocaleString('es-ES')} kg totales) y se actualizarán tus marcas para la próxima semana.`,
                 () => {
-                    const durationMins = sessionElapsedSeconds > 0
-                        ? Math.max(1, Math.round(sessionElapsedSeconds / 60))
-                        : 45;
+                    // Sin cronómetro no se inventa la duración (antes ponía 45 min)
+                    const elapsed = IronCore.sessionElapsed(sessionClock, Date.now());
+                    const durationMins = elapsed > 0 ? Math.max(1, Math.round(elapsed / 60)) : null;
 
                     const workoutRecord = {
                         id: 'w_' + Date.now(),
@@ -1888,6 +2428,7 @@ var IronCore = (function () {
                             s.weight = '';
                             s.reps = '';
                             s.completed = false;
+                            s.restDone = false;
                         });
                     });
 
@@ -1903,68 +2444,227 @@ var IronCore = (function () {
         /**
          * 8. TEMPORIZADOR DE DESCANSO CON SONIDO WEB AUDIO API
          */
-        function playBeepSound() {
-            try {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (!AudioContext) return;
-                const ctx = new AudioContext();
+        // iOS solo deja sonar el audio si se "desbloquea" con un toque en la pantalla,
+        // y admite pocos contextos de audio: se crea uno solo y se reutiliza siempre.
+        let audioCtx = null;
+        let audioPrimed = false;
 
-                [0, 0.22].forEach((delay, idx) => {
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(idx === 0 ? 880 : 1174.66, ctx.currentTime + delay);
-                    gain.gain.setValueAtTime(0.25, ctx.currentTime + delay);
-                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start(ctx.currentTime + delay);
-                    osc.stop(ctx.currentTime + delay + 0.19);
-                });
+        function getAudioCtx() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                audioCtx = new AC();
+            }
+            return audioCtx;
+        }
+
+        function unlockAudio() {
+            try {
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                if (ctx.state !== 'running') ctx.resume().catch(() => {});
+                if (!audioPrimed) {
+                    // Un sonido vacío dentro del toque deja el audio activado en iOS
+                    const src = ctx.createBufferSource();
+                    src.buffer = ctx.createBuffer(1, 1, 22050);
+                    src.connect(ctx.destination);
+                    src.start(0);
+                    audioPrimed = true;
+                }
+            } catch (e) { /* sin audio */ }
+        }
+        // Cualquier toque reactiva el audio (iOS lo interrumpe al salir de la app)
+        document.addEventListener('touchend', unlockAudio, { passive: true });
+        document.addEventListener('click', unlockAudio);
+
+        /**
+         * Campana de boxeo: tres golpes ("ding-ding-ding") sintetizados.
+         * Una campana suena con parciales inarmónicos (no múltiplos exactos del tono base);
+         * los agudos se apagan rápido y el grave queda vibrando. Un compresor sube el
+         * volumen sin que distorsione.
+         */
+        const BELL_BASE_HZ = 620;
+        const BELL_PARTIALS = [
+            // [relación con el tono base, volumen, segundos hasta apagarse]
+            [1.0, 1.0, 1.6],
+            [2.0, 0.55, 1.1],
+            [2.76, 0.45, 0.9],
+            [3.41, 0.3, 0.7],
+            [5.4, 0.22, 0.45],
+            [6.8, 0.14, 0.3]
+        ];
+        const BELL_STRIKES = [0, 0.32, 0.64];
+
+        function scheduleBellStrike(ctx, out, t) {
+            BELL_PARTIALS.forEach(([ratio, amp, decay]) => {
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'sine';
+                // Ligera desafinación: suena más a metal real
+                osc.frequency.setValueAtTime(BELL_BASE_HZ * ratio * (1 + (Math.random() - 0.5) * 0.004), t);
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.exponentialRampToValueAtTime(amp, t + 0.004);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+                osc.connect(g);
+                g.connect(out);
+                osc.start(t);
+                osc.stop(t + decay + 0.05);
+            });
+            // Golpe del martillo: ruido muy corto y agudo
+            const len = Math.floor(ctx.sampleRate * 0.03);
+            const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+            const noise = ctx.createBufferSource();
+            noise.buffer = buf;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 2500;
+            const ng = ctx.createGain();
+            ng.gain.value = 0.35;
+            noise.connect(hp);
+            hp.connect(ng);
+            ng.connect(out);
+            noise.start(t);
+        }
+
+        // Monta la cadena (compresor + volumen) y programa los tres golpes en ctx
+        function scheduleBell(ctx, t0) {
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.value = -20;
+            comp.knee.value = 6;
+            comp.ratio.value = 8;
+            comp.attack.value = 0.002;
+            comp.release.value = 0.25;
+            const master = ctx.createGain();
+            master.gain.value = 0.75;
+            master.connect(comp);
+            comp.connect(ctx.destination);
+            BELL_STRIKES.forEach(d => scheduleBellStrike(ctx, master, t0 + d));
+        }
+
+        function playBellSound() {
+            try {
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                if (ctx.state !== 'running') ctx.resume().catch(() => {});
+                scheduleBell(ctx, ctx.currentTime + 0.03);
             } catch (e) {
                 console.warn('Audio no disponible:', e);
             }
         }
 
-        function startRestTimer(seconds) {
-            clearInterval(restInterval);
-            restTotalSeconds = seconds;
-            restRemainingSeconds = seconds;
-            restPaused = false;
-
-            const bar = document.getElementById('rest-timer-bar');
-            bar.classList.remove('translate-y-32', 'opacity-0', 'pointer-events-none');
-            bar.classList.add('timer-active');
-
-            updateTimerUI();
-
-            restInterval = setInterval(() => {
-                if (!restPaused) {
-                    restRemainingSeconds--;
-                    updateTimerUI();
-
-                    if (restRemainingSeconds <= 0) {
-                        clearInterval(restInterval);
-                        bar.classList.remove('timer-active');
-                        playBeepSound();
-                        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-                        showToast('¡Descanso terminado! A por la siguiente serie');
-                        setTimeout(() => stopAndHideTimer(), 2500);
-                    }
-                }
-            }, 1000);
+        function testBellSound() {
+            unlockAudio();
+            playBellSound();
+            showToast('🔔 Si no lo oyes, quita el modo silencio y sube el volumen');
         }
 
+        function showRestBar() {
+            updateFloatingBar();
+            updateTimerUI();
+        }
+
+        // ¿Se ve en pantalla la línea de descanso de la serie? (descontando el teclado)
+        function restLineOnScreen() {
+            const t = restState && restState.target;
+            if (!t || currentTab !== 'workout' || t.dayIndex !== appState.activeDayIndex) return false;
+            const line = document.getElementById(restLineId(t.exerciseId, t.setIndex));
+            if (!line) return false;
+            const r = line.getBoundingClientRect();
+            const area = document.getElementById('app-scroll').getBoundingClientRect();
+            const vv = window.visualViewport;
+            const bottom = Math.min(area.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
+            return r.height > 0 && r.top >= area.top - 4 && r.bottom <= bottom + 4;
+        }
+
+        // La barra flotante solo aparece si hay descanso y su línea no está a la vista
+        let floatingShown = false;
+        function updateFloatingBar() {
+            const show = !!restState && !restLineOnScreen();
+            if (show === floatingShown) return;
+            floatingShown = show;
+            const bar = document.getElementById('rest-timer-bar');
+            bar.classList.toggle('translate-y-32', !show);
+            bar.classList.toggle('opacity-0', !show);
+            bar.classList.toggle('pointer-events-none', !show);
+            bar.classList.toggle('timer-active', show && !(restState && restState.notified));
+        }
+
+        // target: la serie a la que pertenece el descanso (se ve en su línea)
+        function startRestTimer(seconds, target) {
+            // Cancela el "ocultar" pendiente del descanso anterior (si no, cerraría este)
+            clearTimeout(restHideTimeout);
+            restHideTimeout = null;
+            // Si había otro descanso en marcha, se da por hecho (ya has empezado otra serie)
+            const previous = restState && !restState.notified ? restState.target : null;
+            if (previous) markRestDone(previous);
+            const secs = Number(seconds) > 0 ? Number(seconds) : 120;
+            restState = IronCore.restStart(secs, Date.now(), target || null);
+            saveTimers();
+            showRestBar();
+            refreshRestLine(previous);
+            refreshRestLine(restState.target);
+        }
+
+        // Botón «Saltar» de la línea y la X de la barra flotante
+        function skipRest() {
+            if (!restState) return;
+            const target = restState.target;
+            markRestDone(target);
+            stopAndHideTimer();
+            refreshRestLine(target);
+        }
+
+        // Lo llama el bucle de relojes: comprueba si el descanso ha terminado
+        function tickRest() {
+            if (!restState) return;
+            updateFloatingBar(); // por si has desplazado la lista o cambiado de pestaña
+            updateTimerUI();
+            const now = Date.now();
+            if (restState.notified || IronCore.restRemaining(restState, now) > 0) return;
+
+            restState.notified = true;
+            saveTimers();
+            markRestDone(restState.target);
+            refreshRestLine(restState.target);
+            const lateSec = Math.round((now - restState.endAt) / 1000);
+            document.getElementById('rest-timer-bar').classList.remove('timer-active');
+            playBellSound();
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            if (lateSec >= 5) {
+                const m = Math.floor(lateSec / 60);
+                const ago = m > 0 ? `${m} min ${lateSec % 60} s` : `${lateSec} s`;
+                showToast(`El descanso terminó hace ${ago}. ¡A por la siguiente serie!`);
+            } else {
+                showToast('¡Descanso terminado! A por la siguiente serie');
+            }
+            restHideTimeout = setTimeout(stopAndHideTimer, 2500);
+        }
+
+        let lastPauseIcon = null;
         function updateTimerUI() {
-            const mins = Math.floor(Math.max(0, restRemainingSeconds) / 60).toString().padStart(2, '0');
-            const secs = (Math.max(0, restRemainingSeconds) % 60).toString().padStart(2, '0');
+            if (!restState) return;
+            const remaining = IronCore.restRemaining(restState, Date.now());
+            const mins = Math.floor(remaining / 60).toString().padStart(2, '0');
+            const secs = (remaining % 60).toString().padStart(2, '0');
             document.getElementById('timer-display').textContent = `${mins}:${secs}`;
 
-            const pct = restTotalSeconds > 0 ? Math.max(0, (restRemainingSeconds / restTotalSeconds) * 100) : 0;
+            const pct = restState.total > 0 ? Math.min(100, Math.max(0, (remaining / restState.total) * 100)) : 0;
             document.getElementById('timer-progress-bar').style.width = `${pct}%`;
 
+            const paused = restState.pausedMs != null;
+            // La línea de la serie (si está a la vista) va a la par que la barra flotante
+            const lineTime = document.getElementById('rest-line-time');
+            if (lineTime) {
+                lineTime.textContent = `${mins}:${secs}`;
+                document.getElementById('rest-line-bar').style.width = `${pct}%`;
+                document.getElementById('rest-line-state').textContent = paused ? 'pausa' : '';
+            }
+            if (paused === lastPauseIcon) return;
+            lastPauseIcon = paused;
             const iconEl = document.getElementById('timer-pause-icon');
-            if (restPaused) {
+            if (paused) {
                 iconEl.innerHTML = `<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>`;
             } else {
                 iconEl.innerHTML = `<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>`;
@@ -1972,23 +2672,35 @@ var IronCore = (function () {
         }
 
         function adjustTimer(delta) {
-            restRemainingSeconds = Math.max(5, restRemainingSeconds + delta);
-            if (restRemainingSeconds > restTotalSeconds) {
-                restTotalSeconds = restRemainingSeconds;
-            }
-            updateTimerUI();
+            if (!restState) return;
+            // Si ya había terminado y sumas tiempo, el descanso vuelve a correr
+            clearTimeout(restHideTimeout);
+            restHideTimeout = null;
+            const wasDone = restState.notified;
+            restState = IronCore.restAdjust(restState, delta, Date.now());
+            saveTimers();
+            showRestBar();
+            if (wasDone) refreshRestLine(restState.target);
         }
 
         function toggleTimerPause() {
-            restPaused = !restPaused;
+            if (!restState || restState.notified) return;
+            const now = Date.now();
+            restState = restState.pausedMs != null
+                ? IronCore.restResume(restState, now)
+                : IronCore.restPause(restState, now);
+            saveTimers();
             updateTimerUI();
         }
 
         function stopAndHideTimer() {
-            clearInterval(restInterval);
-            const bar = document.getElementById('rest-timer-bar');
-            bar.classList.add('translate-y-32', 'opacity-0', 'pointer-events-none');
-            bar.classList.remove('timer-active');
+            clearTimeout(restHideTimeout);
+            restHideTimeout = null;
+            const target = restState && restState.target;
+            restState = null;
+            saveTimers();
+            refreshRestLine(target);
+            updateFloatingBar();
         }
 
         /**
@@ -2087,7 +2799,11 @@ var IronCore = (function () {
         /**
          * 10. AJUSTES, COPIAS DE SEGURIDAD (JSON / CSV) Y NAVEGACIÓN
          */
+        let currentTab = 'workout';
         function switchTab(tabName) {
+            // Cada pestaña empieza arriba (ahora comparten la misma zona de desplazamiento)
+            if (tabName !== currentTab) document.getElementById('app-scroll').scrollTop = 0;
+            currentTab = tabName;
             ['workout', 'progress', 'history', 'settings'].forEach(t => {
                 document.getElementById(`view-${t}`).classList.add('hidden');
                 const navBtn = document.getElementById(`nav-${t}`);
@@ -2100,6 +2816,7 @@ var IronCore = (function () {
             activeBtn.classList.remove('text-zinc-500');
             activeBtn.classList.add('text-emerald-400');
 
+            updateFloatingBar();
             if (tabName === 'history') renderHistory();
             if (tabName === 'settings') renderSettingsUI();
             if (tabName === 'progress') renderProgress();
@@ -2130,7 +2847,7 @@ var IronCore = (function () {
                 canvas.classList.add('hidden');
                 const msg = document.createElement('div');
                 msg.className = 'chart-offline absolute inset-0 flex items-center justify-center text-center text-xs text-zinc-500 px-6';
-                msg.textContent = 'Sin conexión: los gráficos se mostrarán cuando haya internet.';
+                msg.textContent = 'Cargando gráficos… Si no hay conexión, aparecerán cuando vuelva.';
                 box.appendChild(msg);
                 return;
             }
@@ -2217,18 +2934,23 @@ var IronCore = (function () {
             }
             const ex = IronCore.exerciseSeries(data, name);
             const fmt = n => Number(n).toLocaleString('es-ES', { maximumFractionDigits: 1 });
-            const delta = ex.lastMax - ex.firstMax;
-            document.getElementById('pg-ex-pr').textContent = `${fmt(ex.pr)} kg`;
-            document.getElementById('pg-ex-delta').textContent = `${fmt(ex.firstMax)} → ${fmt(ex.lastMax)}`;
-            document.getElementById('pg-ex-delta').title = `${delta >= 0 ? '+' : ''}${fmt(delta)} kg`;
-            document.getElementById('pg-ex-vol').textContent = formatKg(ex.totalVol);
+            // Sin peso: récord, evolución y volumen en repeticiones (R12)
+            const bw = ex.bodyweight;
+            const unit = bw ? 'reps' : 'kg';
+            const first = bw ? ex.firstMaxReps : ex.firstMax;
+            const last = bw ? ex.lastMaxReps : ex.lastMax;
+            const delta = last - first;
+            document.getElementById('pg-ex-pr').textContent = `${fmt(bw ? ex.prReps : ex.pr)} ${unit}`;
+            document.getElementById('pg-ex-delta').textContent = `${fmt(first)} → ${fmt(last)}`;
+            document.getElementById('pg-ex-delta').title = `${delta >= 0 ? '+' : ''}${fmt(delta)} ${unit}`;
+            document.getElementById('pg-ex-vol').textContent = bw ? `${fmt(ex.totalReps)} reps` : formatKg(ex.totalVol);
 
             drawChart('exercise', 'pg-exercise-chart', {
                 data: {
                     labels: ex.points.map(p => p.label),
                     datasets: [
-                        { type: 'line', label: 'Peso máx (kg)', data: ex.points.map(p => p.maxW), borderColor: '#34d399', backgroundColor: '#34d399', tension: 0.25, pointRadius: 3, yAxisID: 'y' },
-                        { type: 'bar', label: 'Volumen (kg)', data: ex.points.map(p => Math.round(p.vol)), backgroundColor: 'rgba(251,191,36,0.35)', borderRadius: 4, yAxisID: 'y1' }
+                        { type: 'line', label: bw ? 'Reps máx' : 'Peso máx (kg)', data: ex.points.map(p => bw ? p.maxReps : p.maxW), borderColor: '#34d399', backgroundColor: '#34d399', tension: 0.25, pointRadius: 3, yAxisID: 'y' },
+                        { type: 'bar', label: bw ? 'Reps totales' : 'Volumen (kg)', data: ex.points.map(p => bw ? p.reps : Math.round(p.vol)), backgroundColor: 'rgba(251,191,36,0.35)', borderRadius: 4, yAxisID: 'y1' }
                     ]
                 },
                 options: {
@@ -2244,7 +2966,7 @@ var IronCore = (function () {
 
             list.innerHTML = ex.points.slice().reverse().map(p => `
                 <div class="bg-zinc-950/70 rounded-xl px-3 py-2">
-                    <div class="flex justify-between text-[11px] font-semibold"><span class="text-emerald-400">${p.label}</span><span class="text-zinc-400">máx ${fmt(p.maxW)} kg · ${p.sets} series</span></div>
+                    <div class="flex justify-between text-[11px] font-semibold"><span class="text-emerald-400">${p.label}</span><span class="text-zinc-400">máx ${bw ? fmt(p.maxReps) + ' reps' : fmt(p.maxW) + ' kg'} · ${p.sets} series</span></div>
                     <div class="text-xs text-zinc-300 mt-0.5 leading-snug">${escapeHtml(p.detail)}</div>
                 </div>
             `).join('');
@@ -2262,21 +2984,29 @@ var IronCore = (function () {
         });
 
         function renderSettingsUI() {
-            document.querySelectorAll('.default-rest-btn').forEach(btn => {
-                const sec = parseInt(btn.dataset.sec, 10);
-                if (sec === appState.settings.defaultRestSeconds) {
-                    btn.className = 'default-rest-btn py-2.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-extrabold shadow-sm';
-                } else {
-                    btn.className = 'default-rest-btn py-2.5 rounded-xl bg-zinc-800 text-xs font-bold text-zinc-300';
-                }
-            });
+            const el = document.getElementById('default-rest-display');
+            if (el) el.textContent = formatClock(defaultRest());
         }
 
-        function setDefaultRest(seconds) {
-            appState.settings.defaultRestSeconds = seconds;
+        const REST_STEP = 10;
+        const REST_MIN = 30;
+        const REST_MAX = 600;
+
+        function defaultRest() {
+            const s = Number(appState.settings.defaultRestSeconds);
+            return s > 0 ? s : 120;
+        }
+
+        function adjustDefaultRest(delta) {
+            appState.settings.defaultRestSeconds = Math.min(REST_MAX, Math.max(REST_MIN, defaultRest() + delta));
             saveSettings();
             renderSettingsUI();
-            showToast(`Descanso predeterminado: ${seconds}s`);
+            renderWorkoutDay(); // las líneas de descanso muestran el nuevo tiempo
+        }
+
+        function formatClock(totalSec) {
+            const s = Math.max(0, Math.round(totalSec));
+            return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
         }
 
         function exportDataJSON() {
@@ -2337,7 +3067,7 @@ var IronCore = (function () {
                 showToast(failedChunks ? 'No encuentro la fecha del entreno en el texto' : 'No se encontró ningún entreno', 'error');
                 return;
             }
-            const records = sessions.map(s => IronCore.convertStrongSession(s));
+            const records = IronCore.applyRenames(sessions.map(s => IronCore.convertStrongSession(s)), appState.settings.renames);
             const res = IronCore.mergeStrongRecords(appState.history, records);
             appState.history = res.history;
             appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
@@ -2397,13 +3127,15 @@ var IronCore = (function () {
                 showToast('No hay historial para exportar aún', 'error');
                 return;
             }
+            // Comillas dentro de un texto se duplican (formato CSV estándar)
+            const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
             let csv = 'Fecha,Dia,Ejercicio,Grupo,Serie,Peso_kg,Repeticiones\n';
             appState.history.forEach(w => {
                 const fecha = new Date(w.date).toLocaleDateString('es-ES');
                 w.exercises.forEach(ex => {
                     const grupo = ex.group || IronCore.groupForExercise(ex.name);
                     ex.sets.forEach((s, idx) => {
-                        csv += `"${fecha}","${w.dayTitle}","${ex.name}","${grupo}",${idx + 1},${s.weight},${s.reps}\n`;
+                        csv += `${q(fecha)},${q(w.dayTitle)},${q(ex.name)},${q(grupo)},${idx + 1},${s.weight},${s.reps}\n`;
                     });
                 });
             });
@@ -2421,16 +3153,23 @@ var IronCore = (function () {
                     const data = JSON.parse(e.target.result);
                     if (data.routine && Array.isArray(data.routine)) {
                         appState.routine = data.routine;
-                        // Una copia antigua nunca borra el historial de Strong
-                        appState.history = IronCore.withStrongSeed(Array.isArray(data.history) ? data.history : []);
-                        if (data.settings) appState.settings = data.settings;
+                        // Se mezclan con los actuales: una copia antigua sin algún ajuste no lo borra
+                        if (data.settings && typeof data.settings === 'object') {
+                            const renames = { ...(appState.settings.renames || {}), ...(data.settings.renames || {}) };
+                            appState.settings = { ...appState.settings, ...data.settings, renames };
+                        }
+                        if (!(Number(appState.settings.defaultRestSeconds) > 0)) appState.settings.defaultRestSeconds = 120;
+                        // Una copia antigua nunca borra el historial de Strong (y respeta los nombres cambiados)
+                        appState.history = withSeedAndRenames(Array.isArray(data.history) ? data.history : []);
 
                         saveRoutine();
                         saveHistory();
                         saveSettings();
                         appState.activeDayIndex = 0;
+                        localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, '0');
                         renderDayTabs();
                         renderWorkoutDay();
+                        renderSettingsUI();
                         showToast('Copia restaurada correctamente');
                     } else {
                         showToast('El archivo JSON no es válido', 'error');
@@ -2484,10 +3223,15 @@ var IronCore = (function () {
             }, 2800);
         }
 
-        function showConfirmModal(title, text, onConfirm) {
+        // opts (opcional): { okText, cancelText, onCancel } para preguntas con dos respuestas
+        let cancelCallback = null;
+        function showConfirmModal(title, text, onConfirm, opts = {}) {
             document.getElementById('confirm-title').textContent = title;
             document.getElementById('confirm-text').textContent = text;
+            document.getElementById('confirm-ok').textContent = opts.okText || 'Confirmar';
+            document.getElementById('confirm-cancel').textContent = opts.cancelText || 'Cancelar';
             confirmCallback = onConfirm;
+            cancelCallback = opts.onCancel || null;
 
             const modal = document.getElementById('confirm-modal');
             modal.classList.remove('hidden');
@@ -2499,24 +3243,73 @@ var IronCore = (function () {
             modal.classList.add('hidden');
             modal.classList.remove('flex');
             confirmCallback = null;
+            cancelCallback = null;
         }
 
-        document.getElementById('confirm-cancel').onclick = closeConfirmModal;
-        document.getElementById('confirm-ok').onclick = () => {
-            if (confirmCallback) confirmCallback();
+        document.getElementById('confirm-cancel').onclick = () => {
+            const cb = cancelCallback;
             closeConfirmModal();
+            if (cb) cb();
+        };
+        document.getElementById('confirm-ok').onclick = () => {
+            const cb = confirmCallback;
+            closeConfirmModal();
+            if (cb) cb();
         };
 
         /**
          * 12. ARRANQUE DE LA APLICACIÓN
          */
-        window.onload = function() {
+        // Guarda la app en el teléfono para abrirla sin internet (ver sw.js)
+        function registerOfflineSupport() {
+            if (!('serviceWorker' in navigator)) return;
+            const okOrigin = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+            if (!okOrigin) return;
+            navigator.serviceWorker.register('sw.js').catch(err => console.warn('Sin modo sin conexión:', err));
+        }
+
+        // Refuerzo para iOS: al abrir el teclado, iOS desplaza la página entera aunque no
+        // se pueda desplazar. Al cerrarlo (o salir del campo) se devuelve a su sitio.
+        function resetPageShift() {
+            if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0 || document.body.scrollTop !== 0) {
+                window.scrollTo(0, 0);
+                document.documentElement.scrollTop = 0;
+                document.body.scrollTop = 0;
+            }
+        }
+        function setupKeyboardFix() {
+            document.addEventListener('focusout', () => setTimeout(() => {
+                const a = document.activeElement;
+                const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
+                if (!typing) resetPageShift();
+            }, 60));
+            if (window.visualViewport) {
+                let lastH = window.visualViewport.height;
+                window.visualViewport.addEventListener('resize', () => {
+                    const h = window.visualViewport.height;
+                    if (h > lastH + 80) resetPageShift(); // el teclado se ha cerrado
+                    lastH = h;
+                });
+            }
+            window.addEventListener('orientationchange', () => setTimeout(resetPageShift, 300));
+        }
+
+        // DOMContentLoaded: no espera a la fuente ni a Chart.js (con mala cobertura abre antes)
+        document.addEventListener('DOMContentLoaded', function() {
+            registerOfflineSupport();
+            setupKeyboardFix();
             generateAppIcon();
             loadState();
             renderDayTabs();
             renderWorkoutDay();
-            updateSessionClockUI();
-            startSessionClockLoop();
+            loadTimers();
+            tickClocks();
+            startClockLoop();
+        });
+
+        // Chart.js llega aparte (async): si Progreso ya estaba abierto, se redibuja
+        window.onChartLoaded = function() {
+            if (!document.getElementById('view-progress').classList.contains('hidden')) renderProgress();
         };
     </script>
 </body>
