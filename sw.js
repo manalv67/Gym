@@ -3,7 +3,7 @@
 //   conexión o tarda más de 3 s, la copia guardada.
 // - Tailwind, Chart.js y la fuente: primero la copia guardada (no cambian).
 // Al cambiar algo de este archivo, sube el número de CACHE.
-const CACHE = 'ironlog-v2';
+const CACHE = 'ironlog-v3';
 const NETWORK_TIMEOUT_MS = 3000;
 
 // Dibujos de los ejercicios (Mejora 3): se guardan al instalar para verlos sin internet
@@ -24,7 +24,8 @@ const EXERCISE_IMAGES = [
     'prensa-sentado-en-maquina', 'sentadilla-hack', 'jalon-en-maquina',
     'press-arnold', 'encogimientos-con-mancuernas', 'triceps-en-polea-con-cuerda',
     'curl-martillo-con-mancuernas', 'hip-thrust-con-barra', 'extension-de-triceps',
-    'patada-de-triceps-con-mancuerna', 'curl-predicador-con-mancuerna'
+    'patada-de-triceps-con-mancuerna', 'curl-predicador-con-mancuerna',
+    'eliptica'
 ].map(n => `./ejercicios/${n}.webp`);
 
 const APP_SHELL = ['./', './index.html'];

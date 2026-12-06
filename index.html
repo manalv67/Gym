@@ -168,20 +168,21 @@
                 </button>
             </div>
             <div class="space-y-4">
-                <div id="ex-picker-group">
-                    <button type="button" onclick="toggleExercisePicker()" class="w-full flex justify-between items-center px-4 py-2.5 rounded-xl bg-zinc-800/70 border border-zinc-700 text-sm font-semibold text-zinc-200">
-                        <span>📋 Añadir de mis ejercicios</span>
-                        <span id="ex-picker-arrow" class="text-zinc-400">▾</span>
-                    </button>
-                    <div id="ex-picker-list" class="hidden mt-2 max-h-56 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950 divide-y divide-zinc-800/70"></div>
-                </div>
-                <div>
+                <div id="ex-name-box" class="relative">
                     <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Nombre del ejercicio</label>
-                    <input type="text" id="ex-name-input" placeholder="Ej: Press Banca Inclinado" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white text-base focus:outline-none focus:border-emerald-500">
+                    <input type="text" id="ex-name-input" autocomplete="off" placeholder="Escribe para buscar: jalón, curl…" oninput="onExerciseNameInput()" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white text-base focus:outline-none focus:border-emerald-500">
+                    <!-- Sugerencias al escribir (Mejora 12): se cierran al elegir o al tocar fuera -->
+                    <div id="ex-suggest" class="hidden absolute left-0 right-0 top-full mt-1 z-10 max-h-[38vh] overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-950 shadow-2xl divide-y divide-zinc-800/70"></div>
+                </div>
+                <div id="ex-picker-group">
+                    <button type="button" onclick="openExerciseBrowser()" class="w-full flex justify-between items-center px-4 py-2.5 rounded-xl bg-zinc-800/70 border border-zinc-700 text-sm font-semibold text-zinc-200">
+                        <span>📋 Ver todos mis ejercicios</span>
+                        <span class="text-zinc-400">›</span>
+                    </button>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Grupo muscular</label>
-                    <select id="ex-group-select" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white text-base focus:outline-none focus:border-emerald-500"></select>
+                    <select id="ex-group-select" onchange="updateSetsForGroup()" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white text-base focus:outline-none focus:border-emerald-500"></select>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Notas / Rango objetivo (opcional)</label>
@@ -201,6 +202,15 @@
                 </button>
             </div>
         </div>
+    </div>
+
+    <!-- Todos mis ejercicios a pantalla completa, con buscador (Mejoras 11 y 12) -->
+    <div id="ex-browser" class="absolute inset-0 z-[60] bg-zinc-950 hidden flex-col" style="padding-top: var(--sat); padding-bottom: var(--sab);">
+        <div class="flex items-center gap-2 p-3 border-b border-zinc-800">
+            <input type="search" id="ex-browser-search" autocomplete="off" placeholder="Buscar ejercicio…" oninput="renderExerciseBrowser()" class="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-base focus:outline-none focus:border-emerald-500">
+            <button type="button" onclick="closeExerciseBrowser()" class="shrink-0 px-3 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 text-sm font-bold active:scale-95 transition">Cerrar ✕</button>
+        </div>
+        <div id="ex-browser-list" class="flex-1 overflow-y-auto pb-6"></div>
     </div>
 
     <!-- ===================================================================== -->
@@ -455,7 +465,7 @@
             <!-- Zona de Peligro -->
             <div class="bg-zinc-900 border border-red-950/60 rounded-2xl p-4">
                 <h3 class="text-sm font-bold text-red-400 mb-1">Restablecer Rutina</h3>
-                <p class="text-xs text-zinc-400 mb-3">Restaura los 7 días originales de fábrica o borra el historial.</p>
+                <p class="text-xs text-zinc-400 mb-3">Restaura los 7 días originales de fábrica. El historial no se toca.</p>
                 <button onclick="confirmResetRoutine()" class="w-full py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold active:scale-95 transition">
                     Restaurar rutina predeterminada (6+1 días)
                 </button>
@@ -535,7 +545,7 @@
 var IronCore = (function () {
     'use strict';
 
-    var GROUPS = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Brazos', 'Core', 'Otro'];
+    var GROUPS = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Brazos', 'Core', 'Cardio', 'Otro'];
 
     // Catálogo: nombre en IronLog, grupo muscular y nombres equivalentes en Strong
     var EXERCISE_CATALOG = [
@@ -588,7 +598,9 @@ var IronCore = (function () {
         { name: 'Curl de bíceps en polea', group: 'Brazos', strongNames: ['Bicep Curl (Cable)'] },
         { name: 'Curl martillo con mancuernas', group: 'Brazos', strongNames: ['Hammer Curl (Dumbbell)'] },
         { name: 'Curl predicador en máquina', group: 'Brazos', strongNames: ['Preacher Curl (Machine)'] },
-        { name: 'Curl predicador con mancuerna', group: 'Brazos', strongNames: ['Preacher Curl (Dumbbell)'] }
+        { name: 'Curl predicador con mancuerna', group: 'Brazos', strongNames: ['Preacher Curl (Dumbbell)'] },
+        // Cardio (Mejora 10): se apunta en minutos, guardados en "reps", sin peso
+        { name: 'Elíptica', group: 'Cardio', strongNames: [] }
     ];
 
     var BY_STRONG = {};
@@ -607,6 +619,97 @@ var IronCore = (function () {
     function groupForExercise(name) {
         var e = BY_NAME[String(name || '').trim()];
         return e ? e.group : 'Otro';
+    }
+
+    function isCardio(ex) {
+        return !!ex && (ex.group || groupForExercise(ex.name)) === 'Cardio';
+    }
+
+    // ----- Buscar ejercicios (Mejora 12) -----
+    // Mismo nombre aunque cambien mayúsculas, tildes, signos o espacios
+    function normalizeName(s) {
+        return String(s || '').toLowerCase()
+            .normalize('NFD').replace(/[̀-ͯ]/g, '')
+            .replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+
+    // Todos los ejercicios conocidos (catálogo, rutina e historial), sin repetir
+    function exerciseCandidates(routine, history, renames) {
+        var out = [];
+        var seen = {};
+        function add(name, group) {
+            var k = normalizeName(name);
+            if (!k || seen[k]) return;
+            seen[k] = true;
+            out.push({ name: name, group: GROUPS.indexOf(group) >= 0 ? group : 'Otro' });
+        }
+        EXERCISE_CATALOG.forEach(function (e) { add(resolveRename(e.name, renames), e.group); });
+        (routine || []).forEach(function (d) {
+            (d.exercises || []).forEach(function (ex) { add(ex.name, ex.group || groupForExercise(ex.name)); });
+        });
+        (history || []).forEach(function (r) {
+            (r.exercises || []).forEach(function (ex) { add(ex.name, ex.group || groupForExercise(ex.name)); });
+        });
+        return out.sort(function (a, b) { return a.name.localeCompare(b.name, 'es'); });
+    }
+
+    function findExercise(candidates, query) {
+        var k = normalizeName(query);
+        if (!k) return null;
+        for (var i = 0; i < candidates.length; i++) {
+            if (normalizeName(candidates[i].name) === k) return candidates[i];
+        }
+        return null;
+    }
+
+    // Coinciden los que tienen todas las palabras buscadas; primero el exacto
+    // y los que empiezan por lo escrito
+    function searchExercises(candidates, query) {
+        var q = normalizeName(query);
+        if (!q) return [];
+        var words = q.split(' ');
+        function rank(n) {
+            if (n === q) return 0;
+            if (n.indexOf(q) === 0) return 1;
+            if ((' ' + n).indexOf(' ' + words[0]) >= 0) return 2;
+            return 3;
+        }
+        return candidates.map(function (c) { return { c: c, n: normalizeName(c.name) }; })
+            .filter(function (x) { return words.every(function (w) { return x.n.indexOf(w) >= 0; }); })
+            .sort(function (a, b) { return rank(a.n) - rank(b.n) || a.c.name.localeCompare(b.c.name, 'es'); })
+            .map(function (x) { return x.c; });
+    }
+
+    function editDistance(a, b) {
+        var prev = [];
+        for (var j = 0; j <= b.length; j++) prev.push(j);
+        for (var i = 1; i <= a.length; i++) {
+            var cur = [i];
+            for (var k = 1; k <= b.length; k++) {
+                cur.push(Math.min(prev[k] + 1, cur[k - 1] + 1, prev[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)));
+            }
+            prev = cur;
+        }
+        return prev[b.length];
+    }
+
+    // Un nombre casi igual (una errata): para preguntar "¿Querías decir…?"
+    function similarExercise(candidates, query) {
+        var q = normalizeName(query);
+        if (q.length < 4 || findExercise(candidates, q)) return null;
+        var max = Math.min(3, Math.max(1, Math.floor(q.length * 0.15)));
+        var best = null;
+        var bestD = max + 1;
+        candidates.forEach(function (c) {
+            var d = editDistance(q, normalizeName(c.name));
+            if (d < bestD) { bestD = d; best = c; }
+        });
+        return best;
+    }
+
+    function dayHasExercise(day, name) {
+        var k = normalizeName(name);
+        return !!k && ((day && day.exercises) || []).some(function (ex) { return normalizeName(ex.name) === k; });
     }
 
     // Historial real de Strong (11/10 – 03/12/2026), ya corregido por el panel v2
@@ -1160,9 +1263,11 @@ var IronCore = (function () {
         var prReps = 0;
         var totalVol = 0;
         var totalReps = 0;
+        var cardio = false;
         history.slice().sort(byDateAsc).forEach(function (r) {
             var matched = (r.exercises || []).filter(function (ex) { return ex.name === name; });
             if (!matched.length) return;
+            if (matched.some(isCardio)) cardio = true;
             var maxW = 0;
             var maxReps = 0;
             var vol = 0;
@@ -1178,7 +1283,8 @@ var IronCore = (function () {
                     vol += w * rp;
                     reps += rp;
                     sets++;
-                    parts.push((w ? w + 'kg×' + rp : rp + ' reps') + (s.note ? ' [' + s.note + ']' : ''));
+                    var txt = isCardio(ex) ? rp + ' min' : (w ? w + 'kg×' + rp : rp + ' reps');
+                    parts.push(txt + (s.note ? ' [' + s.note + ']' : ''));
                 });
             });
             if (maxW > pr) pr = maxW;
@@ -1197,6 +1303,8 @@ var IronCore = (function () {
             totalVol: totalVol,
             // Sin peso (flexiones, elevación de rodillas…): se mide en repeticiones
             bodyweight: points.length > 0 && pr === 0 && prReps > 0,
+            // Cardio: lo mismo, pero las "reps" son minutos
+            cardio: cardio,
             prReps: prReps,
             firstMaxReps: first ? first.maxReps : 0,
             lastMaxReps: last ? last.maxReps : 0,
@@ -1331,7 +1439,9 @@ var IronCore = (function () {
         'press-arnold', 'encogimientos-con-mancuernas', 'triceps-en-polea-con-cuerda',
         // Hechos con Gemini (400 px)
         'curl-martillo-con-mancuernas', 'hip-thrust-con-barra', 'extension-de-triceps',
-        'patada-de-triceps-con-mancuerna', 'curl-predicador-con-mancuerna'
+        'patada-de-triceps-con-mancuerna', 'curl-predicador-con-mancuerna',
+        // Hecho con Canva (Mejora 10)
+        'eliptica'
     ];
 
     function exerciseSlug(name) {
@@ -1473,6 +1583,13 @@ var IronCore = (function () {
         convertStrongSession: convertStrongSession,
         GROUPS: GROUPS,
         EXERCISE_CATALOG: EXERCISE_CATALOG,
+        isCardio: isCardio,
+        normalizeName: normalizeName,
+        exerciseCandidates: exerciseCandidates,
+        findExercise: findExercise,
+        searchExercises: searchExercises,
+        similarExercise: similarExercise,
+        dayHasExercise: dayHasExercise,
         translateStrongName: translateStrongName,
         groupForExercise: groupForExercise
     };
@@ -1617,9 +1734,10 @@ var IronCore = (function () {
 
                 const savedVersion = parseInt(localStorage.getItem(STORAGE_KEYS.DATA_VERSION) || '0', 10) || 0;
 
-                appState.routine = readStoredJSON(STORAGE_KEYS.ROUTINE, null, v => Array.isArray(v) && v.length > 0)
-                    || IronCore.refreshPrevMarks(JSON.parse(JSON.stringify(DEFAULT_ROUTINE)), []);
                 appState.history = readStoredJSON(STORAGE_KEYS.HISTORY, [], Array.isArray);
+                // Sin rutina guardada (o dañada): la de fábrica, con las marcas del historial
+                appState.routine = readStoredJSON(STORAGE_KEYS.ROUTINE, null, v => Array.isArray(v) && v.length > 0)
+                    || IronCore.refreshPrevMarks(JSON.parse(JSON.stringify(DEFAULT_ROUTINE)), appState.history);
                 const savedSettings = readStoredJSON(STORAGE_KEYS.SETTINGS, {}, v => v && typeof v === 'object');
                 appState.settings = { ...appState.settings, ...savedSettings };
                 if (!(Number(appState.settings.defaultRestSeconds) > 0)) appState.settings.defaultRestSeconds = 120;
@@ -1828,6 +1946,7 @@ var IronCore = (function () {
         }
 
         function restLineHTML(ex, setIndex, set) {
+            if (IronCore.isCardio(ex)) return ''; // tras el cardio no hay descanso
             const id = restLineId(ex.id, setIndex);
             if (restIsRunningFor(ex.id, setIndex)) {
                 const remaining = IronCore.restRemaining(restState, Date.now());
@@ -1888,26 +2007,26 @@ var IronCore = (function () {
         // Una fila de serie (sin su línea de descanso): se usa al dibujar el día
         // y al marcar una serie, para cambiar solo esa fila (R13)
         function setRowHTML(ex, set, setIndex) {
-            const prevText = (set.prevWeight || set.prevReps)
-                ? `${escapeHtml(set.prevWeight || '0')}kg × ${escapeHtml(set.prevReps || '0')}`
-                : '—';
+            const cardio = IronCore.isCardio(ex);
+            const prevText = cardio
+                ? (set.prevReps ? `${escapeHtml(set.prevReps)} min` : '—')
+                : (set.prevWeight || set.prevReps)
+                    ? `${escapeHtml(set.prevWeight || '0')}kg × ${escapeHtml(set.prevReps || '0')}`
+                    : '—';
 
             const rowBg = set.completed
                 ? 'bg-emerald-950/35 border-emerald-500/30'
                 : 'bg-zinc-950/60 border-zinc-800/70';
 
-            return `
-                <div id="${setRowId(ex.id, setIndex)}" class="grid grid-cols-12 gap-1.5 items-center p-2 rounded-xl border ${rowBg} transition-colors">
-                    <!-- Número de serie -->
-                    <div class="col-span-1 text-center">
-                        <span class="text-xs font-extrabold ${set.completed ? 'text-emerald-400' : 'text-zinc-500'}">${setIndex + 1}</span>
-                    </div>
-
-                    <!-- Referencia Anterior -->
-                    <div class="col-span-3 text-center">
-                        <span class="text-[11px] font-medium text-zinc-400 bg-zinc-900 px-1 py-1 rounded-lg block truncate">${prevText}</span>
-                    </div>
-
+            // Cardio (Mejora 10): una sola casilla de minutos, guardados en "reps"
+            const inputs = cardio ? `
+                    <div class="col-span-6">
+                        <input type="number" inputmode="numeric"
+                            value="${escapeHtml(set.reps)}"
+                            placeholder="${escapeHtml(set.prevReps || 'min')}"
+                            oninput="updateSetField('${ex.id}', ${setIndex}, 'reps', this.value)"
+                            class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
+                    </div>` : `
                     <!-- Input Peso (kg) -->
                     <div class="col-span-3">
                         <input type="number" inputmode="decimal" step="0.5"
@@ -1924,7 +2043,20 @@ var IronCore = (function () {
                             placeholder="${escapeHtml(set.prevReps || 'reps')}"
                             oninput="updateSetField('${ex.id}', ${setIndex}, 'reps', this.value)"
                             class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
+                    </div>`;
+
+            return `
+                <div id="${setRowId(ex.id, setIndex)}" class="grid grid-cols-12 gap-1.5 items-center p-2 rounded-xl border ${rowBg} transition-colors">
+                    <!-- Número de serie -->
+                    <div class="col-span-1 text-center">
+                        <span class="text-xs font-extrabold ${set.completed ? 'text-emerald-400' : 'text-zinc-500'}">${setIndex + 1}</span>
                     </div>
+
+                    <!-- Referencia Anterior -->
+                    <div class="col-span-3 text-center">
+                        <span class="text-[11px] font-medium text-zinc-400 bg-zinc-900 px-1 py-1 rounded-lg block truncate">${prevText}</span>
+                    </div>
+${inputs}
 
                     <!-- Botón Check Completar Serie -->
                     <div class="col-span-2 flex justify-end">
@@ -2032,8 +2164,7 @@ var IronCore = (function () {
                         <div class="grid grid-cols-12 gap-1.5 px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 text-center">
                             <div class="col-span-1">#</div>
                             <div class="col-span-3">Anterior</div>
-                            <div class="col-span-3">Kg</div>
-                            <div class="col-span-3">Reps</div>
+                            ${IronCore.isCardio(ex) ? '<div class="col-span-6">Minutos</div>' : '<div class="col-span-3">Kg</div><div class="col-span-3">Reps</div>'}
                             <div class="col-span-2">OK</div>
                         </div>
 
@@ -2095,7 +2226,7 @@ var IronCore = (function () {
                 if (!set.reps && set.prevReps) set.reps = set.prevReps;
 
                 set.restDone = false;
-                startRestTimer(defaultRest(), { dayIndex: appState.activeDayIndex, exerciseId, setIndex });
+                if (!IronCore.isCardio(ex)) startRestTimer(defaultRest(), { dayIndex: appState.activeDayIndex, exerciseId, setIndex });
             } else {
                 // Al desmarcar la serie, su descanso se anula
                 set.restDone = false;
@@ -2151,34 +2282,107 @@ var IronCore = (function () {
             sel.value = IronCore.GROUPS.includes(selected) ? selected : 'Otro';
         }
 
-        // Lista "Mis ejercicios": catálogo + ejercicios de la rutina, agrupados por grupo muscular
-        function renderExercisePicker() {
-            const byGroup = {};
-            IronCore.GROUPS.forEach(g => { byGroup[g] = new Set(); });
-            // Un nombre del catálogo que ya renombraste sale con su nombre nuevo
-            const renames = appState.settings.renames || {};
-            IronCore.EXERCISE_CATALOG.forEach(e => byGroup[e.group].add(IronCore.resolveRename(e.name, renames)));
-            appState.routine.forEach(d => d.exercises.forEach(ex => {
-                const g = ex.group || IronCore.groupForExercise(ex.name);
-                (byGroup[g] || byGroup.Otro).add(ex.name);
-            }));
-            const list = document.getElementById('ex-picker-list');
-            list.innerHTML = IronCore.GROUPS.filter(g => byGroup[g].size).map(g => `
-                <div class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400 bg-zinc-900 sticky top-0">${g}</div>
-                ${[...byGroup[g]].sort((a, b) => a.localeCompare(b, 'es')).map(n => `
-                    <button type="button" data-name="${escapeHtml(n)}" data-group="${g}" class="ex-pick-item w-full text-left px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 active:bg-zinc-800">${escapeHtml(n)}</button>
-                `).join('')}
-            `).join('');
-            list.querySelectorAll('.ex-pick-item').forEach(btn => {
-                btn.addEventListener('click', () => pickExercise(btn.dataset.name, btn.dataset.group));
-            });
+        // ---- Buscar y elegir ejercicio (Mejoras 11 y 12) ----
+        // Catálogo + rutina + historial, sin repetir; los renombrados salen con su nombre nuevo
+        function knownExercises() {
+            return IronCore.exerciseCandidates(appState.routine, appState.history, appState.settings.renames);
         }
 
-        function toggleExercisePicker(forceOpen) {
-            const list = document.getElementById('ex-picker-list');
-            const open = forceOpen === undefined ? list.classList.contains('hidden') : forceOpen;
-            list.classList.toggle('hidden', !open);
-            document.getElementById('ex-picker-arrow').textContent = open ? '▴' : '▾';
+        function pickItemHTML(c) {
+            const inDay = IronCore.dayHasExercise(appState.routine[appState.activeDayIndex], c.name);
+            return `<button type="button" data-name="${escapeHtml(c.name)}" data-group="${escapeHtml(c.group)}" class="ex-pick-item w-full flex items-center justify-between gap-2 text-left px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 active:bg-zinc-800">
+                <span class="min-w-0 truncate">${escapeHtml(c.name)}</span>
+                <span class="shrink-0 text-[10px] font-semibold ${inDay ? 'text-amber-400' : 'text-zinc-500'}">${inDay ? 'ya en el día' : escapeHtml(c.group)}</span>
+            </button>`;
+        }
+
+        function hideExerciseSuggest() {
+            document.getElementById('ex-suggest').classList.add('hidden');
+        }
+
+        // Sugerencias mientras se escribe el nombre (solo al añadir)
+        function onExerciseNameInput() {
+            const box = document.getElementById('ex-suggest');
+            const q = document.getElementById('ex-name-input').value;
+            if (editingExerciseId || !IronCore.normalizeName(q)) { hideExerciseSuggest(); return; }
+            const known = knownExercises();
+            const found = IronCore.searchExercises(known, q).slice(0, 8);
+            let html = '';
+            if (!found.length) {
+                const sim = IronCore.similarExercise(known, q);
+                if (sim) html += `<div class="px-4 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">¿Querías decir…?</div>` + pickItemHTML(sim);
+            }
+            html += found.map(pickItemHTML).join('');
+            if (!IronCore.findExercise(known, q)) {
+                html += `<button type="button" data-create="1" class="w-full text-left px-4 py-2.5 text-sm font-semibold text-emerald-400 hover:bg-zinc-800 active:bg-zinc-800">➕ Crear ejercicio nuevo: «${escapeHtml(q.trim())}»</button>`;
+            }
+            box.innerHTML = html;
+            box.classList.remove('hidden');
+        }
+
+        document.getElementById('ex-suggest').addEventListener('click', e => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            if (btn.dataset.create) {
+                hideExerciseSuggest();
+                document.getElementById('ex-name-input').blur(); // se ve el grupo muscular para elegirlo
+                return;
+            }
+            pickExercise(btn.dataset.name, btn.dataset.group);
+        });
+
+        // Tocar fuera del nombre cierra las sugerencias
+        document.addEventListener('pointerdown', e => {
+            const box = document.getElementById('ex-suggest');
+            if (!box.classList.contains('hidden') && !e.target.closest('#ex-name-box')) hideExerciseSuggest();
+        });
+
+        // Lista completa a pantalla completa, con buscador y botón Cerrar
+        function renderExerciseBrowser() {
+            const q = document.getElementById('ex-browser-search').value;
+            const known = knownExercises();
+            const items = IronCore.normalizeName(q) ? IronCore.searchExercises(known, q) : known;
+            const list = document.getElementById('ex-browser-list');
+            if (!items.length) {
+                list.innerHTML = `<p class="text-sm text-zinc-500 text-center px-6 py-8">No hay ningún ejercicio con «${escapeHtml(q.trim())}». Cierra y escríbelo en el nombre para crearlo.</p>`;
+                return;
+            }
+            list.innerHTML = IronCore.GROUPS.map(g => {
+                const names = items.filter(c => c.group === g);
+                if (!names.length) return '';
+                return `<div class="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400 bg-zinc-950 sticky top-0">${g}</div>
+                    <div class="divide-y divide-zinc-800/70">${names.map(pickItemHTML).join('')}</div>`;
+            }).join('');
+        }
+
+        document.getElementById('ex-browser-list').addEventListener('click', e => {
+            const btn = e.target.closest('.ex-pick-item');
+            if (!btn) return;
+            closeExerciseBrowser();
+            pickExercise(btn.dataset.name, btn.dataset.group);
+        });
+
+        function openExerciseBrowser() {
+            hideExerciseSuggest();
+            document.getElementById('ex-browser-search').value = '';
+            renderExerciseBrowser();
+            const b = document.getElementById('ex-browser');
+            b.classList.remove('hidden');
+            b.classList.add('flex');
+            document.getElementById('ex-browser-list').scrollTop = 0;
+        }
+
+        function closeExerciseBrowser() {
+            const b = document.getElementById('ex-browser');
+            b.classList.add('hidden');
+            b.classList.remove('flex');
+        }
+
+        // Cardio: una sola serie de minutos; el resto, de 2 a 5 series
+        function updateSetsForGroup() {
+            if (editingExerciseId) return;
+            const cardio = document.getElementById('ex-group-select').value === 'Cardio';
+            document.getElementById('ex-sets-count-group').classList.toggle('hidden', cardio);
         }
 
         function pickExercise(name, group) {
@@ -2186,7 +2390,8 @@ var IronCore = (function () {
             fillGroupSelect(group);
             const last = IronCore.lastExerciseEntry(appState.history, name);
             if (last && last.sets.length) selectInitialSets(Math.min(5, Math.max(2, last.sets.length)));
-            toggleExercisePicker(false);
+            updateSetsForGroup();
+            hideExerciseSuggest();
         }
 
         function openAddExerciseModal() {
@@ -2199,8 +2404,7 @@ var IronCore = (function () {
             selectInitialSets(4);
             const dayFocus = appState.routine[appState.activeDayIndex].focus;
             fillGroupSelect(dayFocus);
-            renderExercisePicker();
-            toggleExercisePicker(false);
+            hideExerciseSuggest();
 
             const modal = document.getElementById('exercise-modal');
             modal.classList.remove('hidden');
@@ -2218,6 +2422,7 @@ var IronCore = (function () {
             document.getElementById('ex-notes-input').value = ex.notes || '';
             document.getElementById('ex-sets-count-group').classList.add('hidden');
             document.getElementById('ex-picker-group').classList.add('hidden');
+            hideExerciseSuggest();
             fillGroupSelect(ex.group || IronCore.groupForExercise(ex.name));
 
             const modal = document.getElementById('exercise-modal');
@@ -2226,6 +2431,8 @@ var IronCore = (function () {
         }
 
         function closeExerciseModal() {
+            hideExerciseSuggest();
+            closeExerciseBrowser();
             const modal = document.getElementById('exercise-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
@@ -2296,32 +2503,65 @@ var IronCore = (function () {
                     }
                 );
                 return;
-            } else {
-                // Marcas previas desde la última vez que se hizo este ejercicio
-                const last = IronCore.lastExerciseEntry(appState.history, name);
-                const sets = [];
-                for (let i = 0; i < selectedInitialSets; i++) {
-                    const src = last && last.sets[i];
-                    sets.push({
-                        weight: '', reps: '',
-                        prevWeight: src ? String(src.weight) : '',
-                        prevReps: src ? String(src.reps) : '',
-                        completed: false
-                    });
-                }
-                day.exercises.push({
-                    id: 'ex_' + Date.now(),
-                    name,
-                    group,
-                    notes,
-                    sets
-                });
-                showToast('Ejercicio añadido al día');
             }
 
-            saveRoutine();
+            // Añadir (Mejora 12): si ya existe con otra forma de escribirlo, se usa su
+            // nombre de siempre (así enlaza con su historial y sus marcas)
+            const known = knownExercises();
+            const same = IronCore.findExercise(known, name);
             closeExerciseModal();
+            if (same) {
+                addExerciseToDay(same.name, same.group !== 'Otro' ? same.group : group, notes);
+                return;
+            }
+            const sim = IronCore.similarExercise(known, name);
+            if (sim) {
+                showConfirmModal(
+                    `¿Querías decir «${sim.name}»?`,
+                    `Se parece a un ejercicio que ya tienes. Si es el mismo, se unirá a su historial y verás sus pesos anteriores.`,
+                    () => addExerciseToDay(sim.name, sim.group, notes),
+                    { okText: 'Sí, ese', cancelText: 'No, es nuevo', onCancel: () => addExerciseToDay(name, group, notes) }
+                );
+                return;
+            }
+            addExerciseToDay(name, group, notes);
+        }
+
+        function addExerciseToDay(name, group, notes, force) {
+            const day = appState.routine[appState.activeDayIndex];
+            if (!force && IronCore.dayHasExercise(day, name)) {
+                showConfirmModal(
+                    'Ya está en este día',
+                    `«${name}» ya está en la lista de hoy. ¿Lo añades otra vez?`,
+                    () => addExerciseToDay(name, group, notes, true),
+                    { okText: 'Añadir igualmente', cancelText: 'No' }
+                );
+                return;
+            }
+            const cardio = group === 'Cardio';
+            // Marcas previas desde la última vez que se hizo este ejercicio
+            const last = IronCore.lastExerciseEntry(appState.history, name);
+            const count = cardio ? 1 : selectedInitialSets;
+            const sets = [];
+            for (let i = 0; i < count; i++) {
+                const src = last && last.sets[i];
+                sets.push({
+                    weight: '', reps: '',
+                    prevWeight: src && !cardio ? String(src.weight) : '',
+                    prevReps: src ? String(src.reps) : '',
+                    completed: false
+                });
+            }
+            day.exercises.push({
+                id: 'ex_' + Date.now(),
+                name,
+                group,
+                notes,
+                sets
+            });
+            saveRoutine();
             renderWorkoutDay();
+            showToast('Ejercicio añadido al día');
         }
 
         // Renombra en el historial y en toda la rutina, y lo recuerda para importaciones futuras de Strong
@@ -2400,11 +2640,12 @@ var IronCore = (function () {
             day.exercises.forEach(ex => {
                 const completedSets = ex.sets.filter(s => s.completed);
                 if (completedSets.length > 0) {
+                    const cardio = IronCore.isCardio(ex);
                     recordedExercises.push({
                         name: ex.name,
                         group: ex.group || IronCore.groupForExercise(ex.name),
                         sets: completedSets.map(s => {
-                            const w = parseFloat(s.weight) || 0;
+                            const w = cardio ? 0 : parseFloat(s.weight) || 0;
                             const r = parseInt(s.reps, 10) || 0;
                             totalVolume += w * r;
                             completedSetsCount++;
@@ -2876,10 +3117,13 @@ var IronCore = (function () {
 
                 const exSummary = item.exercises.map(ex => {
                     const bestSet = ex.sets.reduce((best, cur) => (cur.weight > best.weight ? cur : best), ex.sets[0]);
+                    const right = IronCore.isCardio(ex)
+                        ? `${ex.sets.reduce((t, s) => t + (Number(s.reps) || 0), 0)} min`
+                        : `Máx: ${bestSet.weight}kg × ${bestSet.reps}`;
                     return `
                         <div class="flex justify-between text-xs py-1 border-b border-zinc-800/50 last:border-0">
                             <span class="text-zinc-300 truncate pr-2">${ex.sets.length}× ${escapeHtml(ex.name)}</span>
-                            <span class="text-zinc-400 font-mono shrink-0">Máx: ${bestSet.weight}kg × ${bestSet.reps}</span>
+                            <span class="text-zinc-400 font-mono shrink-0">${right}</span>
                         </div>
                     `;
                 }).join('');
@@ -2913,8 +3157,20 @@ var IronCore = (function () {
 
         function deleteHistoryItem(id) {
             showConfirmModal('Borrar registro', '¿Eliminar este entrenamiento del historial?', () => {
+                const removed = appState.history.find(h => h.id === id);
                 appState.history = appState.history.filter(h => h.id !== id);
+                // «Anterior» deja de mostrar los pesos del entreno borrado: vuelve a los del
+                // anterior y, si era la única vez que se hizo el ejercicio, se queda vacío
+                appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
+                ((removed && removed.exercises) || []).forEach(rex => {
+                    if (IronCore.lastExerciseEntry(appState.history, rex.name)) return;
+                    appState.routine.forEach(d => d.exercises.forEach(ex => {
+                        if (ex.name === rex.name) ex.sets.forEach(s => { s.prevWeight = ''; s.prevReps = ''; });
+                    }));
+                });
                 saveHistory();
+                saveRoutine();
+                renderWorkoutDay();
                 renderHistory();
                 showToast('Registro eliminado');
             });
@@ -2954,7 +3210,7 @@ var IronCore = (function () {
         const progressCharts = {};
         const GROUP_COLORS = {
             Pecho: '#34d399', Espalda: '#38bdf8', Pierna: '#fbbf24', Hombro: '#a78bfa',
-            Brazos: '#f472b6', Core: '#fb923c', Otro: '#a1a1aa'
+            Brazos: '#f472b6', Core: '#fb923c', Cardio: '#f87171', Otro: '#a1a1aa'
         };
 
         function formatKg(v) {
@@ -3059,22 +3315,23 @@ var IronCore = (function () {
             const ex = IronCore.exerciseSeries(data, name);
             const fmt = n => Number(n).toLocaleString('es-ES', { maximumFractionDigits: 1 });
             // Sin peso: récord, evolución y volumen en repeticiones (R12)
-            const bw = ex.bodyweight;
-            const unit = bw ? 'reps' : 'kg';
+            // Cardio: lo mismo en minutos (Mejora 10)
+            const bw = ex.bodyweight || ex.cardio;
+            const unit = ex.cardio ? 'min' : bw ? 'reps' : 'kg';
             const first = bw ? ex.firstMaxReps : ex.firstMax;
             const last = bw ? ex.lastMaxReps : ex.lastMax;
             const delta = last - first;
             document.getElementById('pg-ex-pr').textContent = `${fmt(bw ? ex.prReps : ex.pr)} ${unit}`;
             document.getElementById('pg-ex-delta').textContent = `${fmt(first)} → ${fmt(last)}`;
             document.getElementById('pg-ex-delta').title = `${delta >= 0 ? '+' : ''}${fmt(delta)} ${unit}`;
-            document.getElementById('pg-ex-vol').textContent = bw ? `${fmt(ex.totalReps)} reps` : formatKg(ex.totalVol);
+            document.getElementById('pg-ex-vol').textContent = bw ? `${fmt(ex.totalReps)} ${unit}` : formatKg(ex.totalVol);
 
             drawChart('exercise', 'pg-exercise-chart', {
                 data: {
                     labels: ex.points.map(p => p.label),
                     datasets: [
-                        { type: 'line', label: bw ? 'Reps máx' : 'Peso máx (kg)', data: ex.points.map(p => bw ? p.maxReps : p.maxW), borderColor: '#34d399', backgroundColor: '#34d399', tension: 0.25, pointRadius: 3, yAxisID: 'y' },
-                        { type: 'bar', label: bw ? 'Reps totales' : 'Volumen (kg)', data: ex.points.map(p => bw ? p.reps : Math.round(p.vol)), backgroundColor: 'rgba(251,191,36,0.35)', borderRadius: 4, yAxisID: 'y1' }
+                        { type: 'line', label: ex.cardio ? 'Minutos máx' : bw ? 'Reps máx' : 'Peso máx (kg)', data: ex.points.map(p => bw ? p.maxReps : p.maxW), borderColor: '#34d399', backgroundColor: '#34d399', tension: 0.25, pointRadius: 3, yAxisID: 'y' },
+                        { type: 'bar', label: ex.cardio ? 'Minutos totales' : bw ? 'Reps totales' : 'Volumen (kg)', data: ex.points.map(p => bw ? p.reps : Math.round(p.vol)), backgroundColor: 'rgba(251,191,36,0.35)', borderRadius: 4, yAxisID: 'y1' }
                     ]
                 },
                 options: {
@@ -3090,7 +3347,7 @@ var IronCore = (function () {
 
             list.innerHTML = ex.points.slice().reverse().map(p => `
                 <div class="bg-zinc-950/70 rounded-xl px-3 py-2">
-                    <div class="flex justify-between text-[11px] font-semibold"><span class="text-emerald-400">${p.label}</span><span class="text-zinc-400">máx ${bw ? fmt(p.maxReps) + ' reps' : fmt(p.maxW) + ' kg'} · ${p.sets} series</span></div>
+                    <div class="flex justify-between text-[11px] font-semibold"><span class="text-emerald-400">${p.label}</span><span class="text-zinc-400">máx ${bw ? fmt(p.maxReps) + ' ' + unit : fmt(p.maxW) + ' kg'} · ${p.sets} series</span></div>
                     <div class="text-xs text-zinc-300 mt-0.5 leading-snug">${escapeHtml(p.detail)}</div>
                 </div>
             `).join('');
