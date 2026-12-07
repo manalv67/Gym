@@ -86,3 +86,29 @@ Apuntado: 07/12/2026. Estado: **hecho el 07/12/2026** (falta probarlo en el iPho
 1. ¿A (tres ejercicios) o B (uno con selector)?
 2. Lo apuntado en Strong sin nota, ¿era la variante normal? Y el «Cable Crossover» del 27/10, ¿era polea alta?
 3. ¿Qué nombres prefieres? Propuesta: «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja».
+
+## 16. Los ejercicios de jalón están liados
+Apuntado: 07/12/2026. Estado: **pendiente**. Falta que el usuario cuente qué está mal.
+
+**Lo que dice el usuario:** «los ejercicios de jalón también tienen lío».
+
+**Cómo están ahora (revisado el código y el historial de Strong que trae la app):**
+- Hay tres jalones en el catálogo:
+  - «Jalón agarre neutro» (Strong: `Lat Pulldown (Cable) - Agarre Neutro`). Rutina: Día 3, el primero.
+  - «Jalón agarre prono/abierto» (Strong: `Lat Pulldown (Cable) - Agarre Prono / Abierto`). Rutina: Día 3, el sexto, y Día 6.
+  - «Jalón en máquina» (Strong: `Lat Pulldown (Machine)`). Solo aparece una vez, el 11/10/2026 (50 × 12, 65 × 12, 75 × 9). No está en la rutina.
+- En Strong, los dos agarres en polea se apuntaban como un solo ejercicio, «Lat Pulldown (Cable)». La app los separó por las notas de la primera serie («Agarré neutro», «Neutro», «Agarré prono», «Agarré normal abierto»). Cuando un bloque no tenía nota, el agarre **se adivinó** (`applyV2SessionRules`): si el otro bloque decía neutro, este era prono, y al revés. Sin ninguna nota, prono/abierto.
+- Sesiones en las que el agarre se adivinó, en todo o en parte:
+  - 11/10: prono/abierto (y además el «Jalón en máquina»);
+  - 14/10: el sexto ejercicio, prono/abierto;
+  - 21/10 y 29/10: el sexto, neutro;
+  - 06/11: ninguno de los dos tenía nota (prono/abierto el primero y neutro el último);
+  - 13/11: el primero, prono/abierto;
+  - 26/11: prono/abierto.
+- En el Día 3 el orden de los dos jalones cambia de una semana a otra: unas veces el neutro va primero y otras el prono.
+
+**Posibles líos (por confirmar):**
+- Algún agarre adivinado está mal, y las marcas y la gráfica mezclan pesos de los dos agarres.
+- El «Jalón en máquina» del 11/10 era en realidad otro jalón.
+- Los nombres no son los que usa el usuario (por ejemplo, «Jalón en polea, agarre neutro»).
+- Faltan variantes que el usuario hace (por ejemplo, agarre supino o estrecho).
