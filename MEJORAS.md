@@ -88,7 +88,7 @@ Apuntado: 07/12/2026. Estado: **hecho el 07/12/2026** (falta probarlo en el iPho
 3. ¿Qué nombres prefieres? Propuesta: «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja».
 
 ## 16. Los ejercicios de jalón están liados
-Apuntado: 07/12/2026. Estado: **pendiente**. Falta que el usuario confirme el cambio de las sesiones con nota.
+Apuntado: 07/12/2026. Estado: **pendiente**. Falta saber qué agarre se hizo el 06/11 y qué lío ve el usuario en la app.
 
 **Lo que dice el usuario:** «los ejercicios de jalón también tienen lío».
 
@@ -136,3 +136,16 @@ En todas, el primer jalón del Día 3 es el de más peso, así que con la regla 
 **Arreglo propuesto:**
 1. En las sesiones de Strong con los dos jalones, el de más peso es el neutro y el otro el prono/abierto, diga lo que diga la nota (`applyV2SessionRules`).
 2. Migración de datos v5: en el historial guardado en el iPhone, cambiar los agarres del 21/10, 29/10, 06/11 y 13/11. Las marcas, «Anterior» y la gráfica de los dos jalones quedan bien.
+
+**Decisión del usuario: mandan las notas de Strong, no el peso.**
+
+Con esa regla, los agarres que tiene ahora la app **ya son correctos** en todas las sesiones con nota:
+- Los que llevan nota coinciden con ella: 14/10 (neutro), 21/10 y 29/10 (prono), 13/11 (neutro), 22/11 (los dos) y 01/12 (neutro).
+- El otro jalón de esas sesiones se dedujo de la nota (si uno es prono, el otro es neutro), así que también está bien.
+- Solo quedan sin ninguna nota:
+  - **06/11**: dos jalones sin nota. La app puso prono el primero (75 kg) y neutro el último (60 kg).
+  - 11/10 y 26/11: un solo jalón sin nota, puesto como prono/abierto.
+
+Por tanto, no hay que cambiar nada por las notas. Queda por saber:
+1. Qué agarre se hizo cada vez el 06/11 (y, si el usuario se acuerda, el 11/10 y el 26/11).
+2. Qué lío ve el usuario en la app: en qué pantalla y con qué ejercicio. Puede estar en los entrenos apuntados ya en IronLog (después del 03/12), que no se han revisado porque solo están en el iPhone.
