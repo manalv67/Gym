@@ -88,7 +88,7 @@ Apuntado: 07/12/2026. Estado: **hecho el 07/12/2026** (falta probarlo en el iPho
 3. ¿Qué nombres prefieres? Propuesta: «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja».
 
 ## 16. Los ejercicios de jalón están liados
-Apuntado: 07/12/2026. Estado: **pendiente**. Falta que el usuario cuente qué está mal.
+Apuntado: 07/12/2026. Estado: **pendiente**. Falta que el usuario confirme el cambio de las sesiones con nota.
 
 **Lo que dice el usuario:** «los ejercicios de jalón también tienen lío».
 
@@ -112,3 +112,27 @@ Apuntado: 07/12/2026. Estado: **pendiente**. Falta que el usuario cuente qué es
 - El «Jalón en máquina» del 11/10 era en realidad otro jalón.
 - Los nombres no son los que usa el usuario (por ejemplo, «Jalón en polea, agarre neutro»).
 - Faltan variantes que el usuario hace (por ejemplo, agarre supino o estrecho).
+
+**Lo que aclara el usuario:**
+- El lío es el 1: hay agarres mal puestos.
+- **Con agarre neutro se mueve más peso.**
+- El agarre prono es con la barra normal; se puede coger normal o más abierto para trabajar más los dorsales. Es un solo ejercicio, «Jalón agarre prono/abierto».
+
+**Las sesiones con los dos jalones** (peso máximo de cada uno):
+
+| Fecha | 1.er jalón | Último jalón | Qué dice ahora la app | Con la regla «neutro = más peso» |
+|---|---|---|---|---|
+| 14/10 | 75 kg (nota «Agarré neutro») | 65 kg | neutro, prono | igual |
+| 21/10 | 75 kg (nota «Agarré prono») | 65 kg | prono, neutro | **al revés** |
+| 29/10 | 75 kg (nota «Agarré prono») | 65 kg | prono, neutro | **al revés** |
+| 06/11 | 75 kg (sin nota) | 60 kg | prono, neutro | **al revés** |
+| 13/11 | 70 kg (sin nota) | 60 kg (nota «Neutro») | prono, neutro | **al revés** |
+| 22/11 | 75 kg (nota «Neutro») | 60 kg («Agarré normal abierto») | neutro, prono | igual |
+
+En todas, el primer jalón del Día 3 es el de más peso, así que con la regla del usuario siempre sería el neutro, como en la rutina. Pero el 21/10, el 29/10 y el 13/11 las notas de Strong dicen lo contrario. Puede que la nota se copiara sola de una sesión anterior.
+
+**Sesiones con un solo jalón (no cambian):** 11/10 (prono/abierto, 65 kg, más el «Jalón en máquina»), 26/11 (prono/abierto, 65 kg) y 01/12 (neutro con nota, 75 kg).
+
+**Arreglo propuesto:**
+1. En las sesiones de Strong con los dos jalones, el de más peso es el neutro y el otro el prono/abierto, diga lo que diga la nota (`applyV2SessionRules`).
+2. Migración de datos v5: en el historial guardado en el iPhone, cambiar los agarres del 21/10, 29/10, 06/11 y 13/11. Las marcas, «Anterior» y la gráfica de los dos jalones quedan bien.
