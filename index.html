@@ -925,6 +925,7 @@ var IronCore = (function () {
             return { name: t.name, group: t.group, sets: sets };
         });
         exercises = splitFlyVariants(exercises);
+        if (('strong_' + iso).indexOf(JALON_0611_ID) === 0) fixJalon0611([{ id: 'strong_' + iso, exercises: exercises }], null);
         return {
             id: 'strong_' + iso,
             date: new Date(iso).toISOString(),
@@ -1213,7 +1214,7 @@ var IronCore = (function () {
         return out;
     }
 
-    var DATA_VERSION = 4;
+    var DATA_VERSION = 5;
 
     // v3 (Mejora 8): el Día 7 pasa a ser un día libre. Se quitan los ejercicios que traía
     // de fábrica (id d7_e1…); los que añadió el usuario (id ex_…) se quedan.
@@ -1223,6 +1224,25 @@ var IronCore = (function () {
             day.exercises = (day.exercises || []).filter(function (ex) { return !/^d7_e\d+$/.test(ex.id); });
         });
         return routine;
+    }
+
+    // Mejora 16: el 06/11/2026 los jalones no tenían nota y se adivinó al revés. Según el
+    // usuario, el primero fue con agarre neutro y el último con prono/abierto. Se aplica al
+    // convertir la sesión de Strong y, una vez (v5), al historial guardado, con el nombre
+    // actual de cada jalón si el usuario lo cambió.
+    var JALON_0611_ID = 'strong_2026-11-06T16:14';
+
+    function fixJalon0611(history, renames) {
+        var neutro = resolveRename('Jalón agarre neutro', renames);
+        var prono = resolveRename('Jalón agarre prono/abierto', renames);
+        (history || []).forEach(function (r) {
+            if (String(r.id).indexOf(JALON_0611_ID) !== 0) return;
+            var pulls = (r.exercises || []).filter(function (ex) { return ex.name === neutro || ex.name === prono; });
+            if (pulls.length !== 2) return;
+            pulls[0].name = neutro;
+            pulls[1].name = prono;
+        });
+        return history;
     }
 
     function migrate(saved) {
@@ -1257,6 +1277,7 @@ var IronCore = (function () {
             settings.renames = renames;
             out.settings = settings;
         }
+        if (version < 5) fixJalon0611(out.history, out.settings && out.settings.renames);
         var day = parseInt(out.activeDayIndex, 10);
         if (isNaN(day) || day < 0) day = 0;
         if (day > out.routine.length - 1) day = out.routine.length - 1;
@@ -1660,6 +1681,7 @@ var IronCore = (function () {
         applyV2SessionRules: applyV2SessionRules,
         splitFlyVariants: splitFlyVariants,
         mergeFlyVariants: mergeFlyVariants,
+        fixJalon0611: fixJalon0611,
         parseStrongDuration: parseStrongDuration,
         strongDayFor: strongDayFor,
         convertStrongSession: convertStrongSession,

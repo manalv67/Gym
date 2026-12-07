@@ -88,7 +88,7 @@ Apuntado: 07/12/2026. Estado: **hecho el 07/12/2026** (falta probarlo en el iPho
 3. ¿Qué nombres prefieres? Propuesta: «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja».
 
 ## 16. Los ejercicios de jalón están liados
-Apuntado: 07/12/2026. Estado: **pendiente**. Falta saber qué agarre se hizo el 06/11 y qué lío ve el usuario en la app.
+Apuntado: 07/12/2026. Estado: **06/11 corregido el 07/12/2026** (falta probarlo en el iPhone y publicarlo). Falta saber si el usuario ve algún otro lío en la app.
 
 **Lo que dice el usuario:** «los ejercicios de jalón también tienen lío».
 
@@ -149,3 +149,12 @@ Con esa regla, los agarres que tiene ahora la app **ya son correctos** en todas 
 Por tanto, no hay que cambiar nada por las notas. Queda por saber:
 1. Qué agarre se hizo cada vez el 06/11 (y, si el usuario se acuerda, el 11/10 y el 26/11).
 2. Qué lío ve el usuario en la app: en qué pantalla y con qué ejercicio. Puede estar en los entrenos apuntados ya en IronLog (después del 03/12), que no se han revisado porque solo están en el iPhone.
+
+**Respuesta del usuario:** el 06/11 el primer jalón fue con agarre **neutro** y el último con **prono**.
+
+**Solución aplicada:**
+- `fixJalon0611`: en la sesión del 06/11/2026 (`strong_2026-11-06T16:14`), el primer jalón pasa a «Jalón agarre neutro» (75 kg) y el último a «Jalón agarre prono/abierto» (60 kg). Si el usuario cambió el nombre de algún jalón, se usa su nombre actual.
+- Se aplica al convertir esa sesión de Strong (`convertStrongSession`): historial de fábrica e importaciones.
+- Migración de datos v5 (`DATA_VERSION = 5`): en el iPhone se corrige una sola vez el 06/11 en el historial guardado. Las demás sesiones no se tocan.
+- Comprobado con un script de Node sobre el núcleo: historial de fábrica, migración v4 → v5 y v3 → v5, con un nombre cambiado por el usuario, que la migración no se repite y que no cambia ninguna otra sesión. No se ha probado en el navegador ni en el iPhone.
+- El 11/10 y el 26/11 (un solo jalón sin nota) siguen como prono/abierto.
