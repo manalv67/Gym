@@ -48,3 +48,23 @@ Apuntado: 07/12/2026. Estado: **pendiente**.
 3. **Recurso sin código:** poner a la vez un temporizador del reloj del iPhone o del Apple Watch. Es lo que se puede hacer ya mientras tanto.
 
 **Propuesta:** probar primero la opción 2 en el iPhone porque es barata. Si iOS corta el audio, pasar a la 1.
+
+## 15. «Cruces en polea» y «Aperturas con banda/polea» son el mismo ejercicio
+Apuntado: 07/12/2026. Estado: **pendiente**. Falta saber con qué nombre se queda.
+
+**Qué pasa:** la app los trata como dos ejercicios distintos. Por eso las marcas, «Anterior», el historial y la gráfica de Progreso de ese ejercicio están partidos en dos.
+
+**De dónde viene (revisado el código):**
+- En Strong se apuntó con dos nombres: «Chest Fly (Band)», en casi todas las sesiones de pecho, y «Cable Crossover», solo el 27/10/2026 (17 × 12, 23 × 12, 29 × 8, los mismos pesos que las aperturas).
+- El catálogo (`EXERCISE_CATALOG`) traduce cada nombre de Strong a uno distinto: «Chest Fly (Band)» → «Aperturas con banda/polea» y «Cable Crossover» → «Cruces en polea».
+- La rutina (Días 1 y 6) usa «Aperturas con banda/polea». «Cruces en polea» solo sale en el historial, en las sugerencias al escribir y en «Ver todos mis ejercicios».
+- Hay un dibujo para cada uno (`aperturas-con-banda-polea.webp` y `cruces-en-polea.webp`).
+
+**Arreglo rápido que ya se puede hacer en el iPhone (Mejora 4):** editar «Cruces en polea» y cambiarle el nombre a «Aperturas con banda/polea» con la opción «En todo». Junta el historial, pero «Cruces en polea» seguiría saliendo en el catálogo.
+
+**Arreglo propuesto en el código:**
+1. Catálogo: un solo ejercicio, con los dos nombres de Strong (`strongNames: ['Chest Fly (Band)', 'Cable Crossover']`). Quitar el otro.
+2. Migración de datos (una sola vez, como la v3 de la Mejora 8): en el historial y en la rutina guardados en el iPhone, pasar el nombre que desaparece al que se queda. Las marcas y la gráfica quedan juntas.
+3. Quitar el dibujo que sobra de `ejercicios/` y de la lista de `sw.js` (subir el número de `CACHE`).
+
+**Pregunta para el usuario:** ¿con qué nombre se queda? Opciones: «Aperturas con banda/polea» (el de la rutina), «Cruces en polea» o otro, por ejemplo «Aperturas en polea».
