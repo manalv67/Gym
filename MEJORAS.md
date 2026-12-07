@@ -49,22 +49,30 @@ Apuntado: 07/12/2026. Estado: **pendiente**.
 
 **Propuesta:** probar primero la opción 2 en el iPhone porque es barata. Si iOS corta el audio, pasar a la 1.
 
-## 15. «Cruces en polea» y «Aperturas con banda/polea» son el mismo ejercicio
-Apuntado: 07/12/2026. Estado: **pendiente**. Falta saber con qué nombre se queda.
+## 15. Aperturas en polea: un ejercicio con tres variantes
+Apuntado: 07/12/2026. Estado: **pendiente**. Faltan las decisiones del final.
 
-**Qué pasa:** la app los trata como dos ejercicios distintos. Por eso las marcas, «Anterior», el historial y la gráfica de Progreso de ese ejercicio están partidos en dos.
+**Qué pasa:** «Cruces en polea» y «Aperturas con banda/polea» son el mismo ejercicio, pero la app los trata como dos distintos. Por eso las marcas, «Anterior», el historial y la gráfica de Progreso están partidos en dos.
+
+**Lo que cuenta el usuario:** el ejercicio tiene **tres variantes**: **polea alta**, **polea baja** y **normal**. Los pesos cambian de una a otra, así que conviene no mezclarlas al comparar.
 
 **De dónde viene (revisado el código):**
-- En Strong se apuntó con dos nombres: «Chest Fly (Band)», en casi todas las sesiones de pecho, y «Cable Crossover», solo el 27/10/2026 (17 × 12, 23 × 12, 29 × 8, los mismos pesos que las aperturas).
+- En Strong se apuntó con dos nombres: «Chest Fly (Band)», en casi todas las sesiones de pecho, y «Cable Crossover», solo el 27/10/2026 (17 × 12, 23 × 12, 29 × 8).
+- La variante solo quedó anotada una vez: el 30/11/2026, en «Chest Fly (Band)» hay 3 series normales y otras 3 con la nota «Polea baja» (15 × 15, 17 × 15, 23 × 7).
 - El catálogo (`EXERCISE_CATALOG`) traduce cada nombre de Strong a uno distinto: «Chest Fly (Band)» → «Aperturas con banda/polea» y «Cable Crossover» → «Cruces en polea».
 - La rutina (Días 1 y 6) usa «Aperturas con banda/polea». «Cruces en polea» solo sale en el historial, en las sugerencias al escribir y en «Ver todos mis ejercicios».
 - Hay un dibujo para cada uno (`aperturas-con-banda-polea.webp` y `cruces-en-polea.webp`).
 
-**Arreglo rápido que ya se puede hacer en el iPhone (Mejora 4):** editar «Cruces en polea» y cambiarle el nombre a «Aperturas con banda/polea» con la opción «En todo». Junta el historial, pero «Cruces en polea» seguiría saliendo en el catálogo.
+**Dos formas de hacerlo:**
+- **A. Tres ejercicios separados:** «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja». Cada uno tiene su «Anterior», sus marcas y su gráfica. Es lo más sencillo y encaja con lo que ya hace la app. Se pueden tener en la rutina los tres, o el que toque, y cambiar con el lápiz.
+- **B. Un solo ejercicio con un selector de variante** (Normal / Alta / Baja) en la tarjeta. «Anterior» muestra los pesos de la última vez con esa misma variante. La gráfica puede separar o juntar las variantes. Es más cómodo de usar, pero da bastante más trabajo y cambia cómo se guardan los datos.
 
-**Arreglo propuesto en el código:**
-1. Catálogo: un solo ejercicio, con los dos nombres de Strong (`strongNames: ['Chest Fly (Band)', 'Cable Crossover']`). Quitar el otro.
-2. Migración de datos (una sola vez, como la v3 de la Mejora 8): en el historial y en la rutina guardados en el iPhone, pasar el nombre que desaparece al que se queda. Las marcas y la gráfica quedan juntas.
-3. Quitar el dibujo que sobra de `ejercicios/` y de la lista de `sw.js` (subir el número de `CACHE`).
+**Arreglo en el código (los dos casos):**
+1. Catálogo: los dos nombres de Strong (`Chest Fly (Band)` y `Cable Crossover`) llevan a las aperturas. «Cruces en polea» desaparece.
+2. Migración de datos (una sola vez, como la v3 de la Mejora 8): en el historial y en la rutina guardados en el iPhone, «Cruces en polea» y «Aperturas con banda/polea» pasan al nombre nuevo. Las 3 series del 30/11/2026 con la nota «Polea baja» pasan a la variante baja.
+3. Dibujos: uno por variante, o uno para todas. Quitar los que sobren de `ejercicios/` y de `sw.js` (subir el número de `CACHE`).
 
-**Pregunta para el usuario:** ¿con qué nombre se queda? Opciones: «Aperturas con banda/polea» (el de la rutina), «Cruces en polea» o otro, por ejemplo «Aperturas en polea».
+**Preguntas para el usuario:**
+1. ¿A (tres ejercicios) o B (uno con selector)?
+2. Lo apuntado en Strong sin nota, ¿era la variante normal? Y el «Cable Crossover» del 27/10, ¿era polea alta?
+3. ¿Qué nombres prefieres? Propuesta: «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja».
