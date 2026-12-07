@@ -88,7 +88,7 @@ Apuntado: 07/12/2026. Estado: **hecho el 07/12/2026** (falta probarlo en el iPho
 3. ¿Qué nombres prefieres? Propuesta: «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja».
 
 ## 16. Los ejercicios de jalón están liados
-Apuntado: 07/12/2026. Estado: **06/11 corregido el 07/12/2026** (falta probarlo en el iPhone y publicarlo). Falta saber si el usuario ve algún otro lío en la app.
+Apuntado: 07/12/2026. Estado: **06/11 y 11/10 corregidos el 07/12/2026** (falta probarlo en el iPhone y publicarlo). Falta saber si el usuario ve algún otro lío en la app.
 
 **Lo que dice el usuario:** «los ejercicios de jalón también tienen lío».
 
@@ -164,4 +164,6 @@ Por tanto, no hay que cambiar nada por las notas. Queda por saber:
   - 4.º ejercicio, «Jalón en máquina» (Strong: `Lat Pulldown (Machine)`): 50 × 12, 65 × 12, 75 × 9;
   - 5.º ejercicio, «Jalón agarre prono/abierto»: 55 × 12, 60 × 11, 65 × 9 (sin nota; el agarre se adivinó).
 - En Drive no está el texto original de esa sesión de Strong (sí están, por ejemplo, el del 26/11 y el del 01/12), así que no se puede comprobar si faltan series.
-- Falta que el usuario diga qué jalones hizo, con qué agarre y, si se acuerda, con qué pesos. También si el «Jalón en máquina» era de verdad en máquina o era uno de polea.
+- **Respuesta del usuario:** ese «Jalón en máquina» fue un **jalón con agarre neutro**.
+- **Solución aplicada:** `fixJalones` (antes `fixJalon0611`) también cambia, en la sesión del 11/10/2026 (`strong_2026-10-11T12:03`), «Jalón en máquina» por «Jalón agarre neutro» (75 kg). Igual que el 06/11: al convertir la sesión de Strong y una vez en el iPhone, con la misma migración v5. El otro jalón de ese día sigue como prono/abierto (65 kg).
+- «Jalón en máquina» ya no sale en ninguna sesión del historial, pero sigue en el catálogo y con su dibujo, por si algún día se hace.
