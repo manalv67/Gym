@@ -158,3 +158,10 @@ Por tanto, no hay que cambiar nada por las notas. Queda por saber:
 - Migración de datos v5 (`DATA_VERSION = 5`): en el iPhone se corrige una sola vez el 06/11 en el historial guardado. Las demás sesiones no se tocan.
 - Comprobado con un script de Node sobre el núcleo: historial de fábrica, migración v4 → v5 y v3 → v5, con un nombre cambiado por el usuario, que la migración no se repite y que no cambia ninguna otra sesión. No se ha probado en el navegador ni en el iPhone.
 - El 11/10 y el 26/11 (un solo jalón sin nota) siguen como prono/abierto.
+
+**11/10/2026 (Día 6, Recuerdo Pecho + Espalda): el usuario dice que ese día hizo más jalones.**
+- La app solo tiene dos ese día, tal como venían en el historial de Strong:
+  - 4.º ejercicio, «Jalón en máquina» (Strong: `Lat Pulldown (Machine)`): 50 × 12, 65 × 12, 75 × 9;
+  - 5.º ejercicio, «Jalón agarre prono/abierto»: 55 × 12, 60 × 11, 65 × 9 (sin nota; el agarre se adivinó).
+- En Drive no está el texto original de esa sesión de Strong (sí están, por ejemplo, el del 26/11 y el del 01/12), así que no se puede comprobar si faltan series.
+- Falta que el usuario diga qué jalones hizo, con qué agarre y, si se acuerda, con qué pesos. También si el «Jalón en máquina» era de verdad en máquina o era uno de polea.
