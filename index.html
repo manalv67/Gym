@@ -123,6 +123,15 @@
         .timer-active {
             animation: pulse-border 2s infinite;
         }
+
+        /* Mejora 13: la tarjeta que acabas de mover se marca en verde un momento */
+        @keyframes ex-moved-flash {
+            0%, 40% { border-color: rgba(16, 185, 129, 1); box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.6); }
+            100% { border-color: rgba(39, 39, 42, 0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .ex-moved {
+            animation: ex-moved-flash 1.2s ease-out;
+        }
     </style>
 </head>
 <body class="antialiased selection:bg-emerald-500 selection:text-white">
@@ -1916,20 +1925,39 @@ var IronCore = (function () {
         }
 
         /**
-         * Mueve un ejercicio hacia arriba (-1) o hacia abajo (+1) conservando todas sus series y datos
+         * Mueve un ejercicio hacia arriba (-1) o hacia abajo (+1) conservando todas sus series y datos.
+         * Mejora 13: la pantalla acompaña al ejercicio. Su tarjeta (y sus flechas) se queda en el
+         * mismo sitio de la pantalla, así se puede tocar la flecha varias veces sin buscarla.
          */
+        function exerciseCard(exerciseId) {
+            return document.querySelector(`#exercises-container [data-ex-id="${CSS.escape(exerciseId)}"]`);
+        }
+
         function moveExercise(index, direction) {
             const day = appState.routine[appState.activeDayIndex];
             const targetIndex = index + direction;
 
             if (!day || targetIndex < 0 || targetIndex >= day.exercises.length) return;
 
-            const temp = day.exercises[index];
+            const moved = day.exercises[index];
+            const oldCard = exerciseCard(moved.id);
+            const oldTop = oldCard ? oldCard.getBoundingClientRect().top : null;
+
             day.exercises[index] = day.exercises[targetIndex];
-            day.exercises[targetIndex] = temp;
+            day.exercises[targetIndex] = moved;
 
             saveRoutine();
             renderWorkoutDay();
+
+            const newCard = exerciseCard(moved.id);
+            if (!newCard) return;
+            if (oldTop !== null) {
+                const scroller = document.getElementById('app-scroll');
+                scroller.scrollTop += newCard.getBoundingClientRect().top - oldTop;
+            }
+            // Borde verde un momento para ver dónde ha quedado
+            newCard.classList.add('ex-moved');
+            newCard.addEventListener('animationend', () => newCard.classList.remove('ex-moved'), { once: true });
         }
 
         /**
@@ -2116,6 +2144,7 @@ ${inputs}
             day.exercises.forEach((ex, exIndex) => {
                 const card = document.createElement('div');
                 card.className = 'bg-zinc-900 border border-zinc-800/90 rounded-2xl overflow-hidden shadow-sm';
+                card.dataset.exId = ex.id;
 
                 const isFirst = exIndex === 0;
                 const isLast = exIndex === day.exercises.length - 1;
