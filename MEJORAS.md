@@ -4,7 +4,14 @@ Las mejoras 1 a 12 están en Google Drive, una nota por mejora («IronLog - Mejo
 Las nuevas se apuntan aquí, empezando por la 13.
 
 ## 13. Al mover un ejercicio, se pierde de vista
-Apuntado: 07/12/2026. Estado: **pendiente**.
+Apuntado: 07/12/2026. Estado: **hecho el 07/12/2026** (falta probarlo en el iPhone y publicarlo).
+
+**Solución aplicada:**
+- Cada tarjeta lleva el id del ejercicio (`data-ex-id`).
+- `moveExercise` mide dónde está la tarjeta en la pantalla antes de moverla. Después de moverla, desplaza `#app-scroll` lo justo para que quede en el mismo sitio, con las flechas bajo el dedo. Así se puede tocar ↑ o ↓ varias veces seguidas.
+- La tarjeta movida se marca con un borde verde que se apaga en 1,2 s (`.ex-moved`).
+- Si el ejercicio llega arriba del todo y la pantalla ya no puede subir más, la tarjeta se ve igualmente, arriba.
+- Queda para más adelante la opción 3 (llevarlo arriba o abajo del todo de golpe).
 
 **Qué pasa (contado por el usuario):** al tocar la flecha ↑, el ejercicio sube, pero la pantalla se queda donde estaba y el ejercicio deja de verse. Para subirlo otro puesto hay que desplazar la pantalla, buscar otra vez su flecha y volver a tocarla, y así cada vez. Con la flecha ↓ pasa lo mismo. Llevar un ejercicio de abajo arriba del todo es muy pesado.
 
