@@ -48,3 +48,41 @@ Apuntado: 07/12/2026. Estado: **pendiente**.
 3. **Recurso sin código:** poner a la vez un temporizador del reloj del iPhone o del Apple Watch. Es lo que se puede hacer ya mientras tanto.
 
 **Propuesta:** probar primero la opción 2 en el iPhone porque es barata. Si iOS corta el audio, pasar a la 1.
+
+## 15. Aperturas en polea: un ejercicio con tres variantes
+Apuntado: 07/12/2026. Estado: **hecho el 07/12/2026** (falta probarlo en el iPhone y publicarlo).
+
+**Decisiones del usuario:** opción A (tres ejercicios separados). Lo apuntado en Strong sin nota y el «Cable Crossover» del 27/10 eran la variante normal. Nombres: «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja».
+
+**Solución aplicada:**
+- Catálogo: «Aperturas en polea» (con `Chest Fly (Band)` y `Cable Crossover` de Strong), «Aperturas en polea alta» y «Aperturas en polea baja». «Cruces en polea» y «Aperturas con banda/polea» desaparecen.
+- Rutina por defecto (Días 1 y 6): «Aperturas en polea».
+- `splitFlyVariants`: en unas aperturas, las series con la nota «Polea baja» o «Polea alta» (y las que siguen) pasan a esa variante, como un ejercicio aparte. Se aplica al convertir sesiones de Strong. El 30/11/2026 queda: 3 series normales y 3 en polea baja.
+- Migración de datos v4 (`DATA_VERSION = 4`, `mergeFlyVariants`): en el iPhone, una sola vez, los nombres antiguos pasan a «Aperturas en polea» en el historial y en la rutina, y se separan las series de polea baja del 30/11. Los nombres antiguos se guardan como cambios de nombre (`settings.renames`), así una importación de Strong o una copia antigua también usan el nombre nuevo. Al restaurar una copia JSON antigua también se aplica.
+- Dibujos: `aperturas-en-polea.webp` (el antiguo de aperturas) y `aperturas-en-polea-alta.webp` (el antiguo de cruces, que ya tenía las poleas arriba). **Falta el dibujo de polea baja**: de momento sale sin miniatura. En `sw.js` se actualiza la lista y `CACHE` pasa a `ironlog-v4`.
+- Comprobado con un script de Node sobre el núcleo (`ironlog-core`): semilla de Strong, migración v3 → v4 con datos antiguos, que no repite la migración, catálogo y dibujos. No se ha probado en el navegador ni en el iPhone.
+
+**Qué pasa:** «Cruces en polea» y «Aperturas con banda/polea» son el mismo ejercicio, pero la app los trata como dos distintos. Por eso las marcas, «Anterior», el historial y la gráfica de Progreso están partidos en dos.
+
+**Lo que cuenta el usuario:** el ejercicio tiene **tres variantes**: **polea alta**, **polea baja** y **normal**. Los pesos cambian de una a otra, así que conviene no mezclarlas al comparar.
+
+**De dónde viene (revisado el código):**
+- En Strong se apuntó con dos nombres: «Chest Fly (Band)», en casi todas las sesiones de pecho, y «Cable Crossover», solo el 27/10/2026 (17 × 12, 23 × 12, 29 × 8).
+- La variante solo quedó anotada una vez: el 30/11/2026, en «Chest Fly (Band)» hay 3 series normales y otras 3 con la nota «Polea baja» (15 × 15, 17 × 15, 23 × 7).
+- El catálogo (`EXERCISE_CATALOG`) traduce cada nombre de Strong a uno distinto: «Chest Fly (Band)» → «Aperturas con banda/polea» y «Cable Crossover» → «Cruces en polea».
+- La rutina (Días 1 y 6) usa «Aperturas con banda/polea». «Cruces en polea» solo sale en el historial, en las sugerencias al escribir y en «Ver todos mis ejercicios».
+- Hay un dibujo para cada uno (`aperturas-con-banda-polea.webp` y `cruces-en-polea.webp`).
+
+**Dos formas de hacerlo:**
+- **A. Tres ejercicios separados:** «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja». Cada uno tiene su «Anterior», sus marcas y su gráfica. Es lo más sencillo y encaja con lo que ya hace la app. Se pueden tener en la rutina los tres, o el que toque, y cambiar con el lápiz.
+- **B. Un solo ejercicio con un selector de variante** (Normal / Alta / Baja) en la tarjeta. «Anterior» muestra los pesos de la última vez con esa misma variante. La gráfica puede separar o juntar las variantes. Es más cómodo de usar, pero da bastante más trabajo y cambia cómo se guardan los datos.
+
+**Arreglo en el código (los dos casos):**
+1. Catálogo: los dos nombres de Strong (`Chest Fly (Band)` y `Cable Crossover`) llevan a las aperturas. «Cruces en polea» desaparece.
+2. Migración de datos (una sola vez, como la v3 de la Mejora 8): en el historial y en la rutina guardados en el iPhone, «Cruces en polea» y «Aperturas con banda/polea» pasan al nombre nuevo. Las 3 series del 30/11/2026 con la nota «Polea baja» pasan a la variante baja.
+3. Dibujos: uno por variante, o uno para todas. Quitar los que sobren de `ejercicios/` y de `sw.js` (subir el número de `CACHE`).
+
+**Preguntas para el usuario:**
+1. ¿A (tres ejercicios) o B (uno con selector)?
+2. Lo apuntado en Strong sin nota, ¿era la variante normal? Y el «Cable Crossover» del 27/10, ¿era polea alta?
+3. ¿Qué nombres prefieres? Propuesta: «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja».
