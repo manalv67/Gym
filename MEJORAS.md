@@ -50,7 +50,17 @@ Apuntado: 07/12/2026. Estado: **pendiente**.
 **Propuesta:** probar primero la opción 2 en el iPhone porque es barata. Si iOS corta el audio, pasar a la 1.
 
 ## 15. Aperturas en polea: un ejercicio con tres variantes
-Apuntado: 07/12/2026. Estado: **pendiente**. Faltan las decisiones del final.
+Apuntado: 07/12/2026. Estado: **hecho el 07/12/2026** (falta probarlo en el iPhone y publicarlo).
+
+**Decisiones del usuario:** opción A (tres ejercicios separados). Lo apuntado en Strong sin nota y el «Cable Crossover» del 27/10 eran la variante normal. Nombres: «Aperturas en polea», «Aperturas en polea alta» y «Aperturas en polea baja».
+
+**Solución aplicada:**
+- Catálogo: «Aperturas en polea» (con `Chest Fly (Band)` y `Cable Crossover` de Strong), «Aperturas en polea alta» y «Aperturas en polea baja». «Cruces en polea» y «Aperturas con banda/polea» desaparecen.
+- Rutina por defecto (Días 1 y 6): «Aperturas en polea».
+- `splitFlyVariants`: en unas aperturas, las series con la nota «Polea baja» o «Polea alta» (y las que siguen) pasan a esa variante, como un ejercicio aparte. Se aplica al convertir sesiones de Strong. El 30/11/2026 queda: 3 series normales y 3 en polea baja.
+- Migración de datos v4 (`DATA_VERSION = 4`, `mergeFlyVariants`): en el iPhone, una sola vez, los nombres antiguos pasan a «Aperturas en polea» en el historial y en la rutina, y se separan las series de polea baja del 30/11. Los nombres antiguos se guardan como cambios de nombre (`settings.renames`), así una importación de Strong o una copia antigua también usan el nombre nuevo. Al restaurar una copia JSON antigua también se aplica.
+- Dibujos: `aperturas-en-polea.webp` (el antiguo de aperturas) y `aperturas-en-polea-alta.webp` (el antiguo de cruces, que ya tenía las poleas arriba). **Falta el dibujo de polea baja**: de momento sale sin miniatura. En `sw.js` se actualiza la lista y `CACHE` pasa a `ironlog-v4`.
+- Comprobado con un script de Node sobre el núcleo (`ironlog-core`): semilla de Strong, migración v3 → v4 con datos antiguos, que no repite la migración, catálogo y dibujos. No se ha probado en el navegador ni en el iPhone.
 
 **Qué pasa:** «Cruces en polea» y «Aperturas con banda/polea» son el mismo ejercicio, pero la app los trata como dos distintos. Por eso las marcas, «Anterior», el historial y la gráfica de Progreso están partidos en dos.
 

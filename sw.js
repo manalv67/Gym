@@ -3,12 +3,12 @@
 //   conexión o tarda más de 3 s, la copia guardada.
 // - Tailwind, Chart.js y la fuente: primero la copia guardada (no cambian).
 // Al cambiar algo de este archivo, sube el número de CACHE.
-const CACHE = 'ironlog-v3';
+const CACHE = 'ironlog-v4';
 const NETWORK_TIMEOUT_MS = 3000;
 
 // Dibujos de los ejercicios (Mejora 3): se guardan al instalar para verlos sin internet
 const EXERCISE_IMAGES = [
-    'prensa', 'press-de-pecho-en-maquina', 'aperturas-con-banda-polea',
+    'prensa', 'press-de-pecho-en-maquina', 'aperturas-en-polea', 'aperturas-en-polea-alta',
     'press-inclinado-con-mancuernas', 'press-banca-en-multipower', 'flexiones',
     'crunch-en-maquina', 'elevacion-de-rodillas-silla', 'extension-de-cuadriceps',
     'gemelos-en-prensa', 'aductores-en-maquina', 'abductores-en-maquina',
@@ -20,7 +20,7 @@ const EXERCISE_IMAGES = [
     'curl-de-biceps-en-polea', 'press-de-hombro-en-maquina', 'elevaciones-laterales',
     'remo-al-menton', 'elevacion-frontal-con-disco', 'press-militar-en-multipower',
     'pajaros-con-mancuernas', 'press-inclinado-con-barra',
-    'press-banca-con-barra', 'cruces-en-polea', 'press-inclinado-en-multipower',
+    'press-banca-con-barra', 'press-inclinado-en-multipower',
     'prensa-sentado-en-maquina', 'sentadilla-hack', 'jalon-en-maquina',
     'press-arnold', 'encogimientos-con-mancuernas', 'triceps-en-polea-con-cuerda',
     'curl-martillo-con-mancuernas', 'hip-thrust-con-barra', 'extension-de-triceps',

@@ -559,10 +559,13 @@ var IronCore = (function () {
     // Catálogo: nombre en IronLog, grupo muscular y nombres equivalentes en Strong
     var EXERCISE_CATALOG = [
         { name: 'Press de pecho en máquina', group: 'Pecho', strongNames: ['Chest Press (Machine)'] },
-        { name: 'Aperturas con banda/polea', group: 'Pecho', strongNames: ['Chest Fly (Band)'] },
+        // Mejora 15: un ejercicio con tres variantes. En Strong salía como «Chest Fly (Band)»
+        // y una vez como «Cable Crossover»; los dos eran la variante normal.
+        { name: 'Aperturas en polea', group: 'Pecho', strongNames: ['Chest Fly (Band)', 'Cable Crossover'] },
+        { name: 'Aperturas en polea alta', group: 'Pecho', strongNames: [] },
+        { name: 'Aperturas en polea baja', group: 'Pecho', strongNames: [] },
         { name: 'Press banca en multipower', group: 'Pecho', strongNames: ['Bench Press (Smith Machine)'] },
         { name: 'Press banca con barra', group: 'Pecho', strongNames: ['Bench Press (Barbell)'] },
-        { name: 'Cruces en polea', group: 'Pecho', strongNames: ['Cable Crossover'] },
         { name: 'Flexiones', group: 'Pecho', strongNames: ['Push Up'] },
         { name: 'Press inclinado con mancuernas', group: 'Pecho', strongNames: ['Incline Bench Press (Dumbbell)'] },
         { name: 'Press inclinado en multipower', group: 'Pecho', strongNames: ['Incline Bench Press (Smith Machine)'] },
@@ -852,6 +855,57 @@ var IronCore = (function () {
         return dayById(DAY_BY_GROUP[best] || 'd1');
     }
 
+    // ----- Mejora 15: aperturas en polea (normal, alta y baja) -----
+    var FLY = 'Aperturas en polea';
+    var FLY_OLD_NAMES = ['Aperturas con banda/polea', 'Cruces en polea'];
+
+    // Las series con la nota «Polea baja» o «Polea alta» (y las que siguen) pasan a
+    // su variante, como un ejercicio aparte justo detrás. Ej.: Strong, 30/11/2026.
+    function splitFlyVariants(exercises) {
+        var out = [];
+        (exercises || []).forEach(function (ex) {
+            if (ex.name !== FLY) { out.push(ex); return; }
+            var parts = {};
+            var order = [];
+            var variant = FLY;
+            ex.sets.forEach(function (set) {
+                var note = normalizeName(set.note);
+                if (note.indexOf('polea baja') >= 0) variant = FLY + ' baja';
+                else if (note.indexOf('polea alta') >= 0) variant = FLY + ' alta';
+                if (!parts[variant]) { parts[variant] = []; order.push(variant); }
+                parts[variant].push(set);
+            });
+            if (order.length <= 1) {
+                out.push(order.length ? { name: order[0], group: ex.group, sets: ex.sets } : ex);
+                return;
+            }
+            order.forEach(function (name) {
+                var copy = {};
+                Object.keys(ex).forEach(function (k) { copy[k] = ex[k]; });
+                copy.name = name;
+                copy.sets = parts[name];
+                out.push(copy);
+            });
+        });
+        return out;
+    }
+
+    // Nombres antiguos → «Aperturas en polea», y variantes separadas, en historial y rutina
+    function mergeFlyVariants(routine, history) {
+        function rename(ex) {
+            if (FLY_OLD_NAMES.indexOf(ex.name) >= 0) {
+                ex.name = FLY;
+                ex.group = 'Pecho';
+            }
+        }
+        (routine || []).forEach(function (day) { (day.exercises || []).forEach(rename); });
+        (history || []).forEach(function (r) {
+            (r.exercises || []).forEach(rename);
+            r.exercises = splitFlyVariants(r.exercises);
+        });
+        return { routine: routine, history: history };
+    }
+
     function convertStrongSession(sess) {
         var day = strongDayFor(sess);
         var iso = String(sess.f).replace(' ', 'T');
@@ -870,6 +924,7 @@ var IronCore = (function () {
             });
             return { name: t.name, group: t.group, sets: sets };
         });
+        exercises = splitFlyVariants(exercises);
         return {
             id: 'strong_' + iso,
             date: new Date(iso).toISOString(),
@@ -1039,12 +1094,12 @@ var IronCore = (function () {
 
     // Rutina real (diseño §4): [nombre, nº de series]
     var ROUTINE_SPEC = [
-        { dayId: 'd1', exercises: [['Press de pecho en máquina', 3], ['Aperturas con banda/polea', 3], ['Press inclinado con mancuernas', 3], ['Press banca en multipower', 3], ['Flexiones', 3], ['Crunch en máquina', 3], ['Elevación de rodillas (silla)', 3]] },
+        { dayId: 'd1', exercises: [['Press de pecho en máquina', 3], ['Aperturas en polea', 3], ['Press inclinado con mancuernas', 3], ['Press banca en multipower', 3], ['Flexiones', 3], ['Crunch en máquina', 3], ['Elevación de rodillas (silla)', 3]] },
         { dayId: 'd2', exercises: [['Extensión de cuádriceps', 4], ['Prensa', 5], ['Aductores en máquina', 4], ['Abductores en máquina', 3], ['Curl femoral sentado', 4], ['Gemelos en prensa', 3], ['Curl femoral tumbado', 3]] },
         { dayId: 'd3', exercises: [['Jalón agarre neutro', 4], ['Pullover en polea', 3], ['Remo sentado en máquina', 3], ['Remo sentado en polea', 4], ['Remo a una mano con mancuerna', 3], ['Jalón agarre prono/abierto', 3], ['Hiperextensiones en máquina', 3]] },
         { dayId: 'd4', exercises: [['Tríceps en polea, barra recta', 3], ['Extensión de tríceps en polea', 4], ['Patada de tríceps en polea', 3], ['Fondos de tríceps', 3], ['Curl de bíceps con mancuernas', 3], ['Curl predicador en máquina', 3], ['Curl de bíceps en polea', 3]] },
         { dayId: 'd5', exercises: [['Press de hombro en máquina', 4], ['Elevaciones laterales', 4], ['Remo al mentón', 3], ['Elevación frontal con disco', 3], ['Press militar en multipower', 3], ['Pájaros con mancuernas', 3]] },
-        { dayId: 'd6', exercises: [['Remo sentado en polea', 3], ['Remo sentado en máquina', 3], ['Jalón agarre prono/abierto', 3], ['Press de pecho en máquina', 3], ['Aperturas con banda/polea', 3], ['Press inclinado con barra', 3]] },
+        { dayId: 'd6', exercises: [['Remo sentado en polea', 3], ['Remo sentado en máquina', 3], ['Jalón agarre prono/abierto', 3], ['Press de pecho en máquina', 3], ['Aperturas en polea', 3], ['Press inclinado con barra', 3]] },
         // Día libre (Mejora 8): empieza vacío; se añade lo que toque (recuerdo suave, core, cardio)
         { dayId: 'd7', exercises: [] }
     ];
@@ -1158,7 +1213,7 @@ var IronCore = (function () {
         return out;
     }
 
-    var DATA_VERSION = 3;
+    var DATA_VERSION = 4;
 
     // v3 (Mejora 8): el Día 7 pasa a ser un día libre. Se quitan los ejercicios que traía
     // de fábrica (id d7_e1…); los que añadió el usuario (id ex_…) se quedan.
@@ -1186,6 +1241,22 @@ var IronCore = (function () {
             out.routine = refreshPrevMarks(buildDefaultRoutine(), out.history);
         }
         if (version < 3) out.routine = emptyFreeDay(out.routine);
+        if (version < 4) {
+            // v4 (Mejora 15): «Cruces en polea» y «Aperturas con banda/polea» pasan a
+            // «Aperturas en polea». Se guardan como cambios de nombre para que una copia
+            // antigua o una importación de Strong usen también el nombre nuevo.
+            mergeFlyVariants(out.routine, out.history);
+            var settings = {};
+            Object.keys(out.settings || {}).forEach(function (k) { settings[k] = out.settings[k]; });
+            var renames = {};
+            Object.keys(settings.renames || {}).forEach(function (k) { renames[k] = settings.renames[k]; });
+            FLY_OLD_NAMES.forEach(function (n) { if (!renames[n]) renames[n] = FLY; });
+            Object.keys(renames).forEach(function (k) {
+                if (FLY_OLD_NAMES.indexOf(renames[k]) >= 0) renames[k] = FLY;
+            });
+            settings.renames = renames;
+            out.settings = settings;
+        }
         var day = parseInt(out.activeDayIndex, 10);
         if (isNaN(day) || day < 0) day = 0;
         if (day > out.routine.length - 1) day = out.routine.length - 1;
@@ -1430,7 +1501,7 @@ var IronCore = (function () {
     // Nombre de archivo: el nombre original del ejercicio en minúsculas, sin tildes
     // y con guiones. Solo se muestran los que están en esta lista.
     var EXERCISE_IMAGES = [
-        'prensa', 'press-de-pecho-en-maquina', 'aperturas-con-banda-polea',
+        'prensa', 'press-de-pecho-en-maquina', 'aperturas-en-polea', 'aperturas-en-polea-alta',
         'press-inclinado-con-mancuernas', 'press-banca-en-multipower', 'flexiones',
         'crunch-en-maquina', 'elevacion-de-rodillas-silla', 'extension-de-cuadriceps',
         'gemelos-en-prensa', 'aductores-en-maquina', 'abductores-en-maquina',
@@ -1443,7 +1514,7 @@ var IronCore = (function () {
         'remo-al-menton', 'elevacion-frontal-con-disco', 'press-militar-en-multipower',
         'pajaros-con-mancuernas', 'press-inclinado-con-barra',
         // Del catálogo, fuera de la rutina
-        'press-banca-con-barra', 'cruces-en-polea', 'press-inclinado-en-multipower',
+        'press-banca-con-barra', 'press-inclinado-en-multipower',
         'prensa-sentado-en-maquina', 'sentadilla-hack', 'jalon-en-maquina',
         'press-arnold', 'encogimientos-con-mancuernas', 'triceps-en-polea-con-cuerda',
         // Hechos con Gemini (400 px)
@@ -1587,6 +1658,8 @@ var IronCore = (function () {
         STRONG_SEED: STRONG_SEED,
         DAYS: DAYS,
         applyV2SessionRules: applyV2SessionRules,
+        splitFlyVariants: splitFlyVariants,
+        mergeFlyVariants: mergeFlyVariants,
         parseStrongDuration: parseStrongDuration,
         strongDayFor: strongDayFor,
         convertStrongSession: convertStrongSession,
@@ -3572,6 +3645,8 @@ ${inputs}
                         if (!(Number(appState.settings.defaultRestSeconds) > 0)) appState.settings.defaultRestSeconds = 120;
                         // Una copia antigua nunca borra el historial de Strong (y respeta los nombres cambiados)
                         appState.history = withSeedAndRenames(Array.isArray(data.history) ? data.history : []);
+                        // Una copia anterior a la Mejora 15 trae los nombres antiguos de las aperturas
+                        IronCore.mergeFlyVariants(appState.routine, appState.history);
 
                         saveRoutine();
                         saveHistory();
