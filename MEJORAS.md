@@ -51,3 +51,24 @@ Apuntado: 08/12/2026. Estado: **arreglo rápido (punto 3) hecho el 08/12/2026** 
 2. ¿Te gusta el estilo de líneas claras sobre negro con el músculo en verde, o prefieres otro (por ejemplo, figura rellena en gris claro)?
 3. ¿Hacemos ya el arreglo rápido del punto 3 mientras tanto?
 4. ¿Hay algún dibujo que, además de verse mal, sea del ejercicio equivocado?
+
+## 18. Al tocar dos veces seguidas, la pantalla hace zoom
+Apuntado: 08/12/2026. Estado: **pendiente** (el usuario está usando la app: no tocar nada hasta que lo diga).
+
+**Lo que dice el usuario:** cuando toca dos veces seguidas («doble clic»), la pantalla se amplía.
+
+**De dónde viene (revisado el código, sin probar en el iPhone):**
+- La página ya pide que no se haga zoom: `<meta name="viewport" … maximum-scale=1.0, user-scalable=no …>`.
+- Pero desde iOS 10, Safari no hace caso de `user-scalable=no` (por accesibilidad). El doble toque sigue ampliando, y en la app pasa a menudo: se toca rápido el ✓ de una serie, las flechas ↑ ↓, los botones del descanso…
+- No hay ningún `touch-action` en el CSS, que es lo que sí respeta Safari.
+- El zoom al tocar una casilla de texto (kg, reps, notas, de 14 px) no debería pasar, porque `maximum-scale=1.0` lo evita. Comprobarlo en el iPhone.
+
+**Arreglo propuesto:**
+1. En el CSS, `html, body { touch-action: manipulation; }`. Quita el zoom del doble toque en toda la app, y además los toques responden un poco más rápido. El zoom con dos dedos (pellizco) seguiría funcionando, por si alguna vez hace falta.
+2. Si también se quiere quitar el pellizco: `touch-action: pan-x pan-y` y bloquear el evento `gesturestart`. No se recomienda (peor accesibilidad), salvo que el usuario lo pida.
+3. Subir `CACHE` en `sw.js` para que el iPhone baje la página nueva. No afecta a los datos guardados (`localStorage`).
+
+**Preguntas para el usuario:**
+1. ¿Pasa en cualquier sitio de la pantalla o al tocar algo concreto (el ✓, las flechas, las casillas de kg y reps…)?
+2. ¿Usas la app desde el icono de la pantalla de inicio o desde Safari?
+3. ¿Quieres quitar también el zoom con dos dedos, o solo el del doble toque?
