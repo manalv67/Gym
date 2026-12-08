@@ -3,7 +3,7 @@
 //   conexión o tarda más de 3 s, la copia guardada.
 // - Tailwind, Chart.js y la fuente: primero la copia guardada (no cambian).
 // Al cambiar algo de este archivo, sube el número de CACHE.
-const CACHE = 'ironlog-v9';
+const CACHE = 'ironlog-v10';
 const NETWORK_TIMEOUT_MS = 3000;
 
 // Dibujos de los ejercicios (Mejora 3): se guardan al instalar para verlos sin internet
@@ -38,9 +38,11 @@ const CDN_ASSETS = [
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE);
-        await cache.addAll(APP_SHELL);
+        // cache: 'reload' = bajarlo de internet, no de la caché del navegador
+        // (si no, al subir CACHE se puede guardar otra vez el dibujo antiguo)
+        await cache.addAll(APP_SHELL.map(url => new Request(url, { cache: 'reload' })));
         // Si falta algún dibujo, la app se instala igual
-        await Promise.all(EXERCISE_IMAGES.map(url => cache.add(url).catch(() => {})));
+        await Promise.all(EXERCISE_IMAGES.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})));
         // Los de otros dominios se guardan uno a uno: si falla uno, no bloquea al resto
         await Promise.all(CDN_ASSETS.map(async url => {
             try {
