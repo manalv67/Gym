@@ -83,7 +83,7 @@ Apuntado: 08/12/2026. Estado: **hecho el 08/12/2026 en la rama `claude/epic-newt
 ## 19. Sale «Deshacer texto escrito» mientras se entrena
 Apuntado: 08/12/2026. Estado: **pendiente** (el usuario está usando la app: no tocar nada hasta que lo diga).
 
-**Lo que pasa:** el usuario manda una captura (`docs/capturas/mejora-19-deshacer-texto.png`). En plena serie de «Remo sentado en máquina» sale el aviso de iOS «Deshacer texto escrito», con «Cancelar» y «Deshacer».
+**Lo que pasa:** sale mucho, según el usuario. Manda una captura (`docs/capturas/mejora-19-deshacer-texto.png`). En plena serie de «Remo sentado en máquina» sale el aviso de iOS «Deshacer texto escrito», con «Cancelar» y «Deshacer».
 
 **De dónde viene (revisado el código, sin probar en el iPhone):**
 - Es la función de iOS «Agitar para deshacer». Al mover o agitar el iPhone (al entrenar pasa sin querer), iOS ofrece deshacer lo último que se escribió.
