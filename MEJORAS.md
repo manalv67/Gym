@@ -4,7 +4,7 @@ Las mejoras 1 a 12 están en Google Drive, una nota por mejora («IronLog - Mejo
 Las 13 a 16 están hechas (ver el historial de git). Las nuevas se apuntan aquí, empezando por la 17.
 
 ## 17. Los dibujos de los ejercicios apenas se ven sobre el fondo negro
-Apuntado: 08/12/2026. Estado: **estilo nuevo aplicado el 08/12/2026** convirtiendo los 50 dibujos actuales (fondo blanco, líneas negras gruesas, músculo en rojo, 400 × 400). Quitado el filtro `.ex-img`, fondo de la miniatura y del dibujo en grande en blanco, `CACHE` a `ironlog-v6`. Sin secundarios en verde (habría que rehacerlos). Falta probarlo en el iPhone, publicarlo y el dibujo de `aperturas-en-polea-baja`.
+Apuntado: 08/12/2026. Estado: **estilo nuevo aplicado el 08/12/2026** convirtiendo los 50 dibujos actuales (fondo blanco, líneas negras gruesas, músculo en rojo, 400 × 400). Quitado el filtro `.ex-img`, fondo de la miniatura y del dibujo en grande en blanco, `CACHE` a `ironlog-v6`. Sin secundarios en verde (habría que rehacerlos). Publicado el 08/12/2026. Añadido `aperturas-en-polea-baja` (hecho con Gemini, con el deltoides en verde) y `CACHE` a `ironlog-v7`. Falta probarlo en el iPhone.
 
 **Arreglo rápido aplicado:**
 - Clase `.ex-img` con `filter: brightness(1.8) contrast(1.2)`: aclara las líneas grises y el fondo sigue negro. Va en la miniatura de la tarjeta y en el dibujo en grande.
