@@ -79,3 +79,22 @@ Apuntado: 08/12/2026. Estado: **hecho el 08/12/2026 en la rama `claude/epic-newt
 1. ¿Pasa en cualquier sitio de la pantalla o al tocar algo concreto (el ✓, las flechas, las casillas de kg y reps…)?
 2. ¿Usas la app desde el icono de la pantalla de inicio o desde Safari?
 3. ¿Quieres quitar también el zoom con dos dedos, o solo el del doble toque?
+
+## 19. Sale «Deshacer texto escrito» mientras se entrena
+Apuntado: 08/12/2026. Estado: **pendiente** (el usuario está usando la app: no tocar nada hasta que lo diga).
+
+**Lo que pasa:** el usuario manda una captura (`docs/capturas/mejora-19-deshacer-texto.png`). En plena serie de «Remo sentado en máquina» sale el aviso de iOS «Deshacer texto escrito», con «Cancelar» y «Deshacer».
+
+**De dónde viene (revisado el código, sin probar en el iPhone):**
+- Es la función de iOS «Agitar para deshacer». Al mover o agitar el iPhone (al entrenar pasa sin querer), iOS ofrece deshacer lo último que se escribió.
+- Sale porque la casilla de kg o reps sigue activa después de escribir. Al tocar el ✓ la app no cierra el teclado a propósito (R13, `toggleSetComplete`), así que la casilla sigue con su historial de escritura.
+- **Peligro:** si se toca «Deshacer», el número escrito vuelve al anterior. Eso dispara `oninput` → `updateSetField` → `saveRoutine`, y el peso o las reps cambian sin que se note.
+- Una web no puede quitar «Agitar para deshacer». Solo se puede desactivar en los ajustes del iPhone.
+
+**Arreglo propuesto:**
+1. **Ya, sin tocar la app:** en el iPhone, Ajustes → Accesibilidad → Tocar → «Agitar para deshacer», desactivado. Quita el aviso en todo el iPhone.
+2. **En la app (opcional):** al tocar el ✓, quitar el foco de la casilla (`document.activeElement.blur()`), así no queda nada que deshacer. Esto cierra el teclado al marcar la serie y va contra la R13: hay que decidir si compensa. Comprobar en el iPhone si después de quitar el foco el aviso deja de salir.
+
+**Preguntas para el usuario:**
+1. ¿Tocaste «Deshacer» alguna vez? Si sí, revisar los pesos de esa serie.
+2. ¿Te vale con desactivarlo en los ajustes del iPhone (punto 1), o prefieres también el cambio en la app (punto 2), aunque se cierre el teclado al marcar el ✓?
