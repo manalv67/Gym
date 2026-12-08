@@ -98,3 +98,14 @@ Apuntado: 08/12/2026. Estado: **pendiente** (el usuario está usando la app: no 
 **Preguntas para el usuario:**
 1. ¿Tocaste «Deshacer» alguna vez? Si sí, revisar los pesos de esa serie.
 2. ¿Te vale con desactivarlo en los ajustes del iPhone (punto 1), o prefieres también el cambio en la app (punto 2), aunque se cierre el teclado al marcar el ✓?
+
+## 20. Bloquear peso y repeticiones de una serie marcada
+Apuntado: 08/12/2026. Estado: **hecho el 08/12/2026**, sin probar en el iPhone. `CACHE` a `ironlog-v11`.
+
+**Lo que pide el usuario:** al marcar el ✓ de una serie, que no se puedan cambiar su peso ni sus repeticiones. Solo al volver a pulsar el ✓ (desmarcarla) para corregirla.
+
+**Cómo queda:**
+- Serie marcada: las casillas de peso y repeticiones (o la de minutos en el cardio) quedan bloqueadas (`disabled`), con el texto en verde y sin recuadro.
+- Para corregir: se pulsa el ✓, la serie se desmarca y las casillas se pueden editar.
+- Descanso (opción 2 que eligió el usuario): si el descanso de esa serie sigue en marcha, desmarcar no lo para y volver a marcar no lo reinicia. Si ya había terminado, al volver a marcar empieza uno nuevo, como antes.
+- Probado en Chromium por código (casillas bloqueadas y desbloqueadas, descanso que sigue con el mismo tiempo). No se pudo ver el aspecto: la vista previa no carga Tailwind sin servidor.

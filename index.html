@@ -2163,6 +2163,14 @@ var IronCore = (function () {
                 ? 'bg-emerald-950/35 border-emerald-500/30'
                 : 'bg-zinc-950/60 border-zinc-800/70';
 
+            // Mejora 20: con la serie marcada, las casillas quedan bloqueadas (texto en verde,
+            // sin recuadro). Para corregirlas hay que desmarcar la serie con el check.
+            // El estilo -webkit-text-fill-color evita que Safari pinte en gris el texto bloqueado.
+            const inputAttrs = set.completed
+                ? `disabled style="-webkit-text-fill-color: currentColor; opacity: 1"
+                            class="w-full bg-transparent border border-transparent rounded-xl py-2 px-1 text-center text-sm font-bold text-emerald-300 placeholder-zinc-600"`
+                : `class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500"`;
+
             // Cardio (Mejora 10): una sola casilla de minutos, guardados en "reps"
             const inputs = cardio ? `
                     <div class="col-span-6">
@@ -2170,7 +2178,7 @@ var IronCore = (function () {
                             value="${escapeHtml(set.reps)}"
                             placeholder="${escapeHtml(set.prevReps || 'min')}"
                             oninput="updateSetField('${ex.id}', ${setIndex}, 'reps', this.value)"
-                            class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
+                            ${inputAttrs}>
                     </div>` : `
                     <!-- Input Peso (kg) -->
                     <div class="col-span-3">
@@ -2178,7 +2186,7 @@ var IronCore = (function () {
                             value="${escapeHtml(set.weight)}"
                             placeholder="${escapeHtml(set.prevWeight || 'kg')}"
                             oninput="updateSetField('${ex.id}', ${setIndex}, 'weight', this.value)"
-                            class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
+                            ${inputAttrs}>
                     </div>
 
                     <!-- Input Repeticiones -->
@@ -2187,7 +2195,7 @@ var IronCore = (function () {
                             value="${escapeHtml(set.reps)}"
                             placeholder="${escapeHtml(set.prevReps || 'reps')}"
                             oninput="updateSetField('${ex.id}', ${setIndex}, 'reps', this.value)"
-                            class="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl py-2 px-1 text-center text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
+                            ${inputAttrs}>
                     </div>`;
 
             return `
@@ -2367,16 +2375,19 @@ ${inputs}
             const set = ex.sets[setIndex];
             set.completed = !set.completed;
 
+            // Mejora 20: si su descanso sigue en marcha, desmarcar (para corregir peso o
+            // repeticiones) no lo para, y volver a marcar no lo reinicia.
+            const restRunning = restIsRunningFor(exerciseId, setIndex);
             if (set.completed) {
                 if (!set.weight && set.prevWeight) set.weight = set.prevWeight;
                 if (!set.reps && set.prevReps) set.reps = set.prevReps;
 
+                if (!restRunning) {
+                    set.restDone = false;
+                    if (!IronCore.isCardio(ex)) startRestTimer(defaultRest(), { dayIndex: appState.activeDayIndex, exerciseId, setIndex });
+                }
+            } else if (!restRunning) {
                 set.restDone = false;
-                if (!IronCore.isCardio(ex)) startRestTimer(defaultRest(), { dayIndex: appState.activeDayIndex, exerciseId, setIndex });
-            } else {
-                // Al desmarcar la serie, su descanso se anula
-                set.restDone = false;
-                if (restIsRunningFor(exerciseId, setIndex)) stopAndHideTimer();
             }
 
             saveRoutine();
