@@ -4,7 +4,14 @@ Las mejoras 1 a 12 están en Google Drive, una nota por mejora («IronLog - Mejo
 Las 13 a 16 están hechas (ver el historial de git). Las nuevas se apuntan aquí, empezando por la 17.
 
 ## 17. Los dibujos de los ejercicios apenas se ven sobre el fondo negro
-Apuntado: 08/12/2026. Estado: **pendiente**.
+Apuntado: 08/12/2026. Estado: **arreglo rápido (punto 3) hecho el 08/12/2026** (falta probarlo en el iPhone y publicarlo). Si con eso basta, no se rehacen los dibujos.
+
+**Arreglo rápido aplicado:**
+- Clase `.ex-img` con `filter: brightness(1.8) contrast(1.2)`: aclara las líneas grises y el fondo sigue negro. Va en la miniatura de la tarjeta y en el dibujo en grande.
+- La miniatura pasa de 44 a 56 px (`w-14 h-14`).
+- `CACHE` en `sw.js` pasa a `ironlog-v5`, para que el iPhone baje la página nueva.
+- Probado en Chromium con pantalla de iPhone 13: la tarjeta se ve bien y el dibujo en grande, claro. Se probó también engordar las líneas con un filtro SVG (`feMorphology`), pero quedaba pixelado y no es seguro que Safari lo pinte igual; se descartó.
+- Lo que no arregla: `flexiones` sigue siendo una figura muy pequeña, y `prensa` y `fondos-de-triceps` tienen el fondo gris (ahora algo más claro).
 
 **Lo que dice el usuario:** los dibujos de los ejercicios apenas se ven sobre el fondo negro de la app. Hay que rehacerlos, porque en algunos no se distingue bien qué ejercicio es.
 

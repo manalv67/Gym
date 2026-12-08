@@ -50,6 +50,10 @@
     </script>
 
     <style>
+        /* Dibujos de los ejercicios (Mejora 17): son líneas grises finas sobre negro y
+           apenas se ven. Se aclaran las líneas; el negro del fondo sigue negro. */
+        .ex-img { filter: brightness(1.8) contrast(1.2); }
+
         /* Ajustes específicos para iOS Safe Areas (notch / isla dinámica / barra inferior) */
         :root {
             --sat: env(safe-area-inset-top, 0px);
@@ -149,7 +153,7 @@
     <!-- Dibujo del ejercicio en grande (se cierra tocando en cualquier sitio) -->
     <div id="image-viewer" onclick="closeExerciseImage()" class="absolute inset-0 z-50 bg-black/90 backdrop-blur-sm hidden flex-col items-center justify-center p-6">
         <div class="w-full max-w-sm">
-            <img id="image-viewer-img" src="" alt="" class="w-full aspect-square rounded-3xl border border-zinc-800 bg-black object-contain">
+            <img id="image-viewer-img" src="" alt="" class="ex-img w-full aspect-square rounded-3xl border border-zinc-800 bg-black object-contain">
             <p id="image-viewer-title" class="mt-4 text-center text-base font-bold text-white"></p>
             <p class="mt-1 text-center text-xs text-zinc-500">Toca para cerrar</p>
         </div>
@@ -2266,8 +2270,8 @@ ${inputs}
                 card.innerHTML = `
                     <div class="p-3 border-b border-zinc-800/80 flex items-start justify-between gap-2">
                         <div class="min-w-0 flex items-start gap-2.5">
-                            ${img ? `<button onclick="openExerciseImage('${ex.id}')" class="shrink-0 w-11 h-11 rounded-lg overflow-hidden border border-zinc-800 bg-black active:scale-95 transition" title="Ver dibujo">
-                                <img src="ejercicios/${img}.webp" alt="" class="w-full h-full object-cover">
+                            ${img ? `<button onclick="openExerciseImage('${ex.id}')" class="shrink-0 w-14 h-14 rounded-lg overflow-hidden border border-zinc-800 bg-black active:scale-95 transition" title="Ver dibujo">
+                                <img src="ejercicios/${img}.webp" alt="" class="ex-img w-full h-full object-cover">
                             </button>` : ''}
                             <div class="min-w-0">
                                 <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${escapeHtml(ex.name)}</h3>
