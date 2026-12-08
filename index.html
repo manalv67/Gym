@@ -54,6 +54,12 @@
            apenas se ven. Se aclaran las líneas; el negro del fondo sigue negro. */
         .ex-img { filter: brightness(1.8) contrast(1.2); }
 
+        /* Mejora 18: sin zoom al tocar dos veces seguidas. Safari no hace caso de
+           user-scalable=no; touch-action sí. Se pone en todos los elementos porque
+           cuenta el del elemento tocado y los de encima hasta la zona que se desplaza.
+           El desplazamiento y el zoom con dos dedos siguen funcionando. */
+        * { touch-action: manipulation; }
+
         /* Ajustes específicos para iOS Safe Areas (notch / isla dinámica / barra inferior) */
         :root {
             --sat: env(safe-area-inset-top, 0px);

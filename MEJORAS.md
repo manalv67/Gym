@@ -53,7 +53,14 @@ Apuntado: 08/12/2026. Estado: **arreglo rápido (punto 3) hecho el 08/12/2026** 
 4. ¿Hay algún dibujo que, además de verse mal, sea del ejercicio equivocado?
 
 ## 18. Al tocar dos veces seguidas, la pantalla hace zoom
-Apuntado: 08/12/2026. Estado: **pendiente** (el usuario está usando la app: no tocar nada hasta que lo diga).
+Apuntado: 08/12/2026. Estado: **hecho el 08/12/2026 en la rama `claude/epic-newton-pmeuc5`** (falta publicarlo cuando el usuario lo diga, y probarlo en el iPhone).
+
+**Respuestas del usuario:** pasa en cualquier sitio de la pantalla; usa la app desde el icono de la pantalla de inicio; solo quiere quitar el zoom del doble toque (el de dos dedos se queda).
+
+**Solución aplicada:**
+- CSS: `* { touch-action: manipulation; }`. Va en todos los elementos porque Safari mira el del elemento tocado y los de encima hasta la zona que se desplaza; con solo `html, body` podría no bastar.
+- `CACHE` en `sw.js` ya estaba en `ironlog-v5` (Mejora 17, sin publicar), así que no se sube otra vez.
+- Probado en Chromium con pantalla de iPhone 13: la regla llega a todos los elementos y deslizar el dedo sigue desplazando `#app-scroll` (0 → 354 px). El zoom del doble toque de Safari no se puede probar aquí: hay que comprobarlo en el iPhone.
 
 **Lo que dice el usuario:** cuando toca dos veces seguidas («doble clic»), la pantalla se amplía.
 
