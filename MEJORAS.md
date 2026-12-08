@@ -1,0 +1,40 @@
+# IronLog - Mejoras apuntadas
+
+Las mejoras 1 a 12 están en Google Drive, una nota por mejora («IronLog - Mejora N - …»).
+Las 13 a 16 están hechas (ver el historial de git). Las nuevas se apuntan aquí, empezando por la 17.
+
+## 17. Los dibujos de los ejercicios apenas se ven sobre el fondo negro
+Apuntado: 08/12/2026. Estado: **pendiente**.
+
+**Lo que dice el usuario:** los dibujos de los ejercicios apenas se ven sobre el fondo negro de la app. Hay que rehacerlos, porque en algunos no se distingue bien qué ejercicio es.
+
+**Cómo están ahora (revisados los 50 dibujos de `ejercicios/`, sin probar en el iPhone):**
+- Son siluetas de líneas finas grises sobre negro, con el músculo que trabaja en verde. Lo único que destaca es el verde; la persona y la máquina casi desaparecen.
+- En la tarjeta del ejercicio se ven en una miniatura de 44 × 44 px (`w-11 h-11`, `object-cover`, fondo `bg-black`). Al reducir un dibujo de 200 px a 44 px, las líneas de 1 px se quedan en nada.
+- En muchos la figura ocupa poco del cuadro y sobra mucho margen negro, así que en la miniatura sale todavía más pequeña.
+- No son todos iguales:
+  - Tamaños mezclados: casi todos de 200 × 200; los hechos con Gemini y la elíptica, de 400 × 400.
+  - `prensa.webp` tiene fondo gris y otro estilo (la máquina en gris claro).
+  - `fondos-de-triceps.webp` tiene el fondo gris oscuro, y en `curl-predicador-en-maquina`, `hiperextensiones-en-maquina` y `remo-a-una-mano-con-mancuerna` se nota el borde del cuadro.
+- Los que peor se distinguen en la miniatura:
+  - `flexiones`: la figura es una raya fina y pequeña; casi no se ve.
+  - `elevacion-de-rodillas-silla`, `hiperextensiones-en-maquina`, `triceps-en-polea-barra-recta`, `curl-de-biceps-en-polea`, `jalon-agarre-neutro`, `jalon-en-maquina`, `press-banca-en-multipower`, `curl-femoral-sentado`, `remo-sentado-en-maquina`, `aperturas-en-polea-alta`, `extension-de-triceps-en-polea`: líneas muy tenues, solo se ve la mancha verde.
+  - Los tres jalones y las dos aperturas se parecen mucho entre sí en pequeño.
+- Sigue faltando el dibujo de `aperturas-en-polea-baja` (Mejora 15): sale sin miniatura.
+
+**Arreglo propuesto:**
+1. **Rehacer los 50 dibujos con un mismo estilo**, pensado para fondo negro y para verse en pequeño:
+   - Líneas blancas o gris muy claro (por ejemplo `#e4e4e7`) y gruesas (unos 4 px a 400 px), en vez de gris fino.
+   - El músculo que trabaja, en verde relleno, como ahora.
+   - La figura llenando casi todo el cuadro, sin márgenes grandes.
+   - Todos de 400 × 400, fondo negro puro (`#000`), sin bordes ni recuadros.
+   - Que en cada uno se vea lo que lo distingue: el agarre en los jalones, la altura de la polea en las aperturas, barra o cuerda en los tríceps…
+2. **Hacer el que falta:** `aperturas-en-polea-baja.webp`, y añadirlo a `EXERCISE_IMAGES`.
+3. **Mientras tanto (arreglo rápido, opcional):** en la app, subir el brillo y el contraste de las miniaturas (`filter: brightness(1.8) contrast(1.2)`) y hacerlas algo más grandes (`w-14 h-14`). No sustituye a rehacerlos, pero ayuda.
+4. Al cambiar los dibujos, subir `CACHE` en `sw.js` (ahora `ironlog-v4`) para que el iPhone los descargue de nuevo.
+
+**Preguntas para el usuario:**
+1. ¿Con qué los rehacemos? Los anteriores se hicieron con Gemini (los de 400 px) y con Canva (la elíptica).
+2. ¿Te gusta el estilo de líneas claras sobre negro con el músculo en verde, o prefieres otro (por ejemplo, figura rellena en gris claro)?
+3. ¿Hacemos ya el arreglo rápido del punto 3 mientras tanto?
+4. ¿Hay algún dibujo que, además de verse mal, sea del ejercicio equivocado?
