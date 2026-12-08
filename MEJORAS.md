@@ -13,6 +13,12 @@ Apuntado: 08/12/2026. Estado: **arreglo rápido (punto 3) hecho el 08/12/2026** 
 - Probado en Chromium con pantalla de iPhone 13: la tarjeta se ve bien y el dibujo en grande, claro. Se probó también engordar las líneas con un filtro SVG (`feMorphology`), pero quedaba pixelado y no es seguro que Safari lo pinte igual; se descartó.
 - Lo que no arregla: `flexiones` sigue siendo una figura muy pequeña, y `prensa` y `fondos-de-triceps` tienen el fondo gris (ahora algo más claro).
 
+**Nuevo estilo que pide el usuario (08/12/2026):** fondo blanco, líneas negras, músculos principales en rojo y músculos secundarios en verde.
+- Prueba hecha (sin tocar `ejercicios/`): se pueden convertir los dibujos actuales con un script. Se invierten fondo y líneas, se engordan las líneas, se pasa el verde a rojo y se dejan todos a 400 × 400. En pequeño se ven mucho mejor.
+- Los secundarios en verde no se pueden sacar así: los dibujos actuales solo marcan un músculo. Para eso hay que rehacerlos.
+- Fallos de la conversión: en `flexiones` casi no sale el rojo (el verde del original es muy flojo) y en `prensa` el rojo sale oscuro.
+- Si se aplica, quitar el filtro `.ex-img` (brillo y contraste), porque sobre fondo blanco empeora las líneas.
+
 **Lo que dice el usuario:** los dibujos de los ejercicios apenas se ven sobre el fondo negro de la app. Hay que rehacerlos, porque en algunos no se distingue bien qué ejercicio es.
 
 **Cómo están ahora (revisados los 50 dibujos de `ejercicios/`, sin probar en el iPhone):**
