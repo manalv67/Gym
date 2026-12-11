@@ -290,6 +290,11 @@
                 <span>Finalizar y Guardar Entreno</span>
             </button>
             <p class="text-center text-[11px] text-zinc-500 mt-2">Guarda esta sesión en el historial y actualiza tus marcas de referencia.</p>
+            <button onclick="discardWorkout()" class="w-full mt-4 py-3 rounded-2xl border border-red-500/40 text-red-400 font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                <span>Descartar entreno</span>
+            </button>
+            <p class="text-center text-[11px] text-zinc-500 mt-2">Borra lo apuntado hoy en este día y empieza de 0. No se guarda nada.</p>
         </div>
     </main>
 
@@ -2917,6 +2922,38 @@ ${inputs}
             );
         }
 
+        // Vacía las series de un día sin guardar nada en el historial
+        function clearDaySets(day) {
+            day.exercises.forEach(ex => ex.sets.forEach(s => {
+                s.weight = ''; s.reps = ''; s.completed = false; s.restDone = false;
+                delete s.completedAt;
+            }));
+            saveRoutine();
+        }
+
+        // Descartar entreno: para cuando se entra en un día por error o se quiere empezar de 0
+        function discardWorkout() {
+            const day = appState.routine[appState.activeDayIndex];
+            if (!day) return;
+            const hasData = day.exercises.some(ex => ex.sets.some(s => s.completed || String(s.weight ?? '') !== '' || String(s.reps ?? '') !== ''));
+            if (!hasData) {
+                showToast('No hay nada apuntado que descartar');
+                return;
+            }
+            showConfirmModal(
+                '¿Descartar entreno?',
+                `Se borran los pesos, repeticiones y series marcadas de «${day.title}». No se guarda nada en el historial.`,
+                () => {
+                    clearDaySets(day);
+                    stopAndHideTimer();
+                    resetSessionTimer();
+                    renderWorkoutDay();
+                    showToast('Entreno descartado: empiezas de 0');
+                },
+                { okText: 'Descartar' }
+            );
+        }
+
         // Un día con series marcadas hace más de 12 h es un entreno que no se guardó:
         // se pregunta si guardarlo con su fecha o descartarlo
         const STALE_MS = 12 * 3600 * 1000;
@@ -2940,11 +2977,7 @@ ${inputs}
                     okText: 'Guardar',
                     cancelText: 'Descartar',
                     onCancel: () => {
-                        day.exercises.forEach(ex => ex.sets.forEach(s => {
-                            s.weight = ''; s.reps = ''; s.completed = false; s.restDone = false;
-                            delete s.completedAt;
-                        }));
-                        saveRoutine();
+                        clearDaySets(day);
                         renderWorkoutDay();
                         showToast('Series descartadas');
                     }
