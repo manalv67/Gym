@@ -164,6 +164,23 @@
         </div>
     </div>
 
+    <!-- Modal para editar un entreno ya guardado (Mejora 22) -->
+    <div id="history-edit-modal" class="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-zinc-900 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl w-full max-w-md shadow-2xl flex flex-col max-h-[88vh]">
+            <div class="flex justify-between items-center p-6 pb-3">
+                <h3 class="text-lg font-bold text-white">Editar entreno</h3>
+                <button onclick="closeHistoryEdit()" class="p-2 text-zinc-400 hover:text-white rounded-full bg-zinc-800/60">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div id="history-edit-body" class="px-6 overflow-y-auto space-y-4"></div>
+            <div class="flex gap-3 p-6 pt-4 pb-8 sm:pb-6">
+                <button onclick="closeHistoryEdit()" class="flex-1 py-3 px-4 rounded-xl bg-zinc-800 text-zinc-300 font-semibold text-sm active:scale-95 transition">Cancelar</button>
+                <button onclick="saveHistoryEdit()" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm active:scale-95 transition">Guardar cambios</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal de Confirmación Personalizado -->
     <div id="confirm-modal" class="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-sm p-6 shadow-2xl transform transition-all">
@@ -3424,9 +3441,14 @@ ${inputs}
                             <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">${dateStr}</span>
                             <h3 class="text-base font-bold text-white">${escapeHtml(item.dayTitle)}${item.source === 'strong' ? ' <span class="ml-1 align-middle text-[10px] font-semibold uppercase tracking-wider text-sky-300 bg-sky-500/10 border border-sky-500/30 rounded px-1.5 py-0.5">Strong</span>' : ''}</h3>
                         </div>
-                        <button onclick="deleteHistoryItem('${item.id}')" class="p-1.5 text-zinc-500 hover:text-red-400 rounded-lg">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                        </button>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="openHistoryEdit('${item.id}')" aria-label="Editar entreno" class="p-1.5 text-zinc-500 hover:text-emerald-400 rounded-lg">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 8 18l1.464-4.536z"></path></svg>
+                            </button>
+                            <button onclick="deleteHistoryItem('${item.id}')" aria-label="Borrar entreno" class="p-1.5 text-zinc-500 hover:text-red-400 rounded-lg">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
                     </div>
                     <div class="flex gap-3 text-xs text-zinc-400 mb-3 bg-zinc-950/70 px-3 py-2 rounded-xl">
                         <span>⏱️ ${typeof item.durationMins === 'number' ? item.durationMins + ' min' : '—'}</span>
@@ -3443,6 +3465,162 @@ ${inputs}
             });
         }
 
+        // «Anterior» deja de mostrar pesos que ya no están en el historial: vuelve a los del
+        // entreno anterior y, si era la única vez que se hizo el ejercicio, se queda vacío
+        function refreshPrevAfterHistoryChange(oldExercises) {
+            appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
+            oldExercises.forEach(rex => {
+                if (IronCore.lastExerciseEntry(appState.history, rex.name)) return;
+                appState.routine.forEach(d => d.exercises.forEach(ex => {
+                    if (ex.name === rex.name) ex.sets.forEach(s => { s.prevWeight = ''; s.prevReps = ''; });
+                }));
+            });
+        }
+
+        // ----- Editar un entreno guardado (Mejora 22) -----
+        // Se trabaja sobre una copia: Cancelar no cambia nada; Guardar la pone en el historial
+        let historyEditDraft = null;
+
+        function openHistoryEdit(id) {
+            const item = appState.history.find(h => h.id === id);
+            if (!item) return;
+            historyEditDraft = JSON.parse(JSON.stringify(item));
+            renderHistoryEdit();
+            const modal = document.getElementById('history-edit-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeHistoryEdit() {
+            historyEditDraft = null;
+            const modal = document.getElementById('history-edit-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toLocalDateInput(iso) {
+            const d = new Date(iso);
+            const p = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        }
+
+        function renderHistoryEdit() {
+            const w = historyEditDraft;
+            const inputCls = 'w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-white text-sm text-center focus:outline-none focus:border-emerald-500';
+            const exHtml = w.exercises.map((ex, ei) => {
+                const cardio = IronCore.isCardio(ex);
+                const rows = ex.sets.map((s, si) => `
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 text-xs text-zinc-500 font-mono">${si + 1}</span>
+                        ${cardio ? '' : `<input type="text" inputmode="decimal" value="${escapeHtml(String(s.weight ?? ''))}" oninput="editHistorySet(${ei}, ${si}, 'weight', this.value)" class="${inputCls}" aria-label="Kg">
+                        <span class="text-xs text-zinc-500">kg</span>`}
+                        <input type="text" inputmode="numeric" value="${escapeHtml(String(s.reps ?? ''))}" oninput="editHistorySet(${ei}, ${si}, 'reps', this.value)" class="${inputCls}" aria-label="${cardio ? 'Minutos' : 'Repeticiones'}">
+                        <span class="text-xs text-zinc-500">${cardio ? 'min' : 'reps'}</span>
+                        <button onclick="removeHistorySet(${ei}, ${si})" aria-label="Quitar serie" class="p-1.5 text-zinc-500 hover:text-red-400 shrink-0">✕</button>
+                    </div>`).join('');
+                return `
+                    <div class="bg-zinc-950/70 border border-zinc-800 rounded-2xl p-3 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm font-semibold text-white truncate pr-2">${escapeHtml(ex.name)}</span>
+                            <button onclick="removeHistoryExercise(${ei})" class="text-[11px] text-red-400 shrink-0">Quitar ejercicio</button>
+                        </div>
+                        ${rows}
+                        <button onclick="addHistorySet(${ei})" class="w-full py-2 rounded-lg border border-dashed border-zinc-700 text-xs font-semibold text-zinc-300">+ Añadir serie</button>
+                    </div>`;
+            }).join('');
+            document.getElementById('history-edit-body').innerHTML = `
+                <p class="text-sm font-bold text-emerald-400">${escapeHtml(w.dayTitle)}</p>
+                <div class="flex gap-3">
+                    <label class="flex-1 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Fecha
+                        <input type="date" value="${toLocalDateInput(w.date)}" onchange="editHistoryField('date', this.value)" class="mt-1 w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-white text-sm focus:outline-none focus:border-emerald-500">
+                    </label>
+                    <label class="w-28 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Minutos
+                        <input type="text" inputmode="numeric" value="${typeof w.durationMins === 'number' ? w.durationMins : ''}" oninput="editHistoryField('durationMins', this.value)" class="mt-1 ${inputCls}">
+                    </label>
+                </div>
+                ${exHtml || '<p class="text-sm text-zinc-500 text-center py-4">No quedan ejercicios. Para borrar el entreno entero usa la papelera.</p>'}
+                <div class="h-1"></div>`;
+        }
+
+        function editHistoryField(field, value) {
+            if (!historyEditDraft) return;
+            if (field === 'date') {
+                const [y, m, d] = value.split('-').map(Number);
+                if (!y || !m || !d) return;
+                const old = new Date(historyEditDraft.date);
+                old.setFullYear(y, m - 1, d); // se cambia el día y se mantiene la hora
+                historyEditDraft.date = old.toISOString();
+            } else if (field === 'durationMins') {
+                const n = parseInt(value, 10);
+                historyEditDraft.durationMins = n > 0 ? n : null;
+            }
+        }
+
+        function editHistorySet(ei, si, field, value) {
+            if (!historyEditDraft) return;
+            historyEditDraft.exercises[ei].sets[si][field] = value;
+        }
+
+        function addHistorySet(ei) {
+            const sets = historyEditDraft.exercises[ei].sets;
+            const last = sets[sets.length - 1];
+            sets.push({ weight: last ? last.weight : '', reps: last ? last.reps : '' });
+            renderHistoryEdit();
+        }
+
+        function removeHistorySet(ei, si) {
+            const ex = historyEditDraft.exercises[ei];
+            ex.sets.splice(si, 1);
+            if (!ex.sets.length) historyEditDraft.exercises.splice(ei, 1);
+            renderHistoryEdit();
+        }
+
+        function removeHistoryExercise(ei) {
+            historyEditDraft.exercises.splice(ei, 1);
+            renderHistoryEdit();
+        }
+
+        function saveHistoryEdit() {
+            const draft = historyEditDraft;
+            if (!draft) return;
+            const idx = appState.history.findIndex(h => h.id === draft.id);
+            if (idx < 0) { closeHistoryEdit(); return; }
+            // Números limpios y totales de nuevo, igual que al guardar un entreno
+            let totalSets = 0, totalVolume = 0;
+            draft.exercises.forEach(ex => {
+                const cardio = IronCore.isCardio(ex);
+                ex.sets = ex.sets.map(s => {
+                    const w = cardio ? 0 : parseFloat(String(s.weight).replace(',', '.')) || 0;
+                    const r = parseInt(s.reps, 10) || 0;
+                    totalVolume += w * r;
+                    totalSets++;
+                    return { ...s, weight: w, reps: r };
+                });
+            });
+            draft.exercises = draft.exercises.filter(ex => ex.sets.length);
+            if (!draft.exercises.length) {
+                showToast('No quedan series. Para borrar el entreno usa la papelera', 'error');
+                return;
+            }
+            draft.totalSets = totalSets;
+            draft.totalVolume = Math.round(totalVolume);
+
+            const original = appState.history[idx];
+            appState.history[idx] = draft;
+            appState.history.sort((a, b) => new Date(b.date) - new Date(a.date));
+            if (!saveHistory()) {
+                appState.history = appState.history.map(h => h === draft ? original : h);
+                appState.history.sort((a, b) => new Date(b.date) - new Date(a.date));
+                return;
+            }
+            refreshPrevAfterHistoryChange(original.exercises || []);
+            saveRoutine();
+            closeHistoryEdit();
+            renderWorkoutDay();
+            renderHistory();
+            showToast('Entreno actualizado');
+        }
+
         function deleteHistoryItem(id) {
             showConfirmModal('Borrar registro', '¿Eliminar este entrenamiento del historial?', () => {
                 const removed = appState.history.find(h => h.id === id);
@@ -3452,15 +3630,7 @@ ${inputs}
                     appState.settings.deletedStrong = [...(appState.settings.deletedStrong || []), removed.id];
                     saveSettings();
                 }
-                // «Anterior» deja de mostrar los pesos del entreno borrado: vuelve a los del
-                // anterior y, si era la única vez que se hizo el ejercicio, se queda vacío
-                appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
-                ((removed && removed.exercises) || []).forEach(rex => {
-                    if (IronCore.lastExerciseEntry(appState.history, rex.name)) return;
-                    appState.routine.forEach(d => d.exercises.forEach(ex => {
-                        if (ex.name === rex.name) ex.sets.forEach(s => { s.prevWeight = ''; s.prevReps = ''; });
-                    }));
-                });
+                refreshPrevAfterHistoryChange((removed && removed.exercises) || []);
                 saveHistory();
                 saveRoutine();
                 renderWorkoutDay();
