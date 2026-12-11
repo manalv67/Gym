@@ -146,7 +146,7 @@
 <body class="antialiased selection:bg-emerald-500 selection:text-white">
 
     <!-- Notificación Toast (Sustituye a alert()) -->
-    <div id="toast-container" class="absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none transition-all duration-300 opacity-0 -translate-y-4" style="margin-top: var(--sat);">
+    <div id="toast-container" class="absolute top-4 left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-md pointer-events-none transition-all duration-300 opacity-0 -translate-y-4" style="margin-top: var(--sat);">
         <div id="toast-box" class="bg-zinc-800 border border-zinc-700 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-sm font-medium">
             <span id="toast-icon" class="text-emerald-400">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
@@ -752,18 +752,57 @@ var IronCore = (function () {
     };
 
     function applyV2SessionRules(sess) {
-        if (RECLASS_MAP[sess.f]) sess.b = RECLASS_MAP[sess.f];
+        // Se compara al minuto: el texto compartido de Strong no trae segundos (siempre «:00»)
+        var minute = String(sess.f).slice(0, 16);
+        var reclass = null;
+        Object.keys(RECLASS_MAP).forEach(function (k) { if (k.slice(0, 16) === minute) reclass = RECLASS_MAP[k]; });
+        if (reclass) sess.b = reclass;
         else if (sess.n === 'Bíceps Trices' || sess.n === 'Bíceps Tríceps') sess.b = 'Bíceps Tríceps';
         else if (sess.n === 'Recuerdo') sess.b = 'Recuerdo Pecho + Espalda';
 
-        if (sess.f === '2026-10-24 16:47:25') sess.d = '50 min';
+        if (minute === '2026-10-24 16:47') sess.d = '50 min';
 
-        var swapDates = ['2026-10-12 12:02:35', '2026-10-22 16:07:37', '2026-10-24 16:47:25'];
+        var swapDates = ['2026-10-12 12:02', '2026-10-22 16:07', '2026-10-24 16:47'];
         var newExList = [];
+
+        // Jalones en polea: bloques de toda la sesión (el texto compartido trae un
+        // ejercicio por bloque), separados cada vez que la numeración vuelve a 1
+        var PULL = 'Lat Pulldown (Cable)';
+        var blocks = [];
+        sess.x.forEach(function (ex) {
+            if (ex.e !== PULL) return;
+            var curr = [];
+            ex.s.forEach(function (st) {
+                if (String(st[0]) === '1' && curr.length > 0) {
+                    blocks.push(curr);
+                    curr = [];
+                }
+                curr.push(st);
+            });
+            if (curr.length) blocks.push(curr);
+        });
+        var grips = blocks.map(function (b) {
+            var notes = b.map(function (st) { return (st[3] || '').toLowerCase(); }).join(' ');
+            if (notes.indexOf('neutro') >= 0) return 'Lat Pulldown (Cable) - Agarre Neutro';
+            if (notes.indexOf('prono') >= 0 || notes.indexOf('abierto') >= 0 || notes.indexOf('normal') >= 0) return 'Lat Pulldown (Cable) - Agarre Prono / Abierto';
+            return null;
+        });
+        var known = grips.slice();
+        grips.forEach(function (g, i) {
+            if (g) return;
+            if (known.length === 2 && known[1 - i]) {
+                grips[i] = known[1 - i].indexOf('Neutro') >= 0
+                    ? 'Lat Pulldown (Cable) - Agarre Prono / Abierto'
+                    : 'Lat Pulldown (Cable) - Agarre Neutro';
+            } else {
+                grips[i] = 'Lat Pulldown (Cable) - Agarre Prono / Abierto';
+            }
+        });
+        var nextBlock = 0;
 
         sess.x.forEach(function (ex) {
             var name = ex.e;
-            if (swapDates.indexOf(sess.f) >= 0) {
+            if (swapDates.indexOf(minute) >= 0) {
                 if (name === 'Hip Abductor (Machine)') name = 'Hip Adductor (Machine)';
                 else if (name === 'Hip Adductor (Machine)') name = 'Hip Abductor (Machine)';
             }
@@ -771,47 +810,19 @@ var IronCore = (function () {
             if (name === 'Triceps Dip') {
                 var fixedSets = ex.s.map(function (st) {
                     var w = Number(st[1]) || 0;
-                    if (sess.f === '2026-10-22 10:42:26' && String(st[0]) === '3') w = 73.0;
+                    if (minute === '2026-10-22 10:42' && String(st[0]) === '3') w = 73.0;
                     else if (w === 0) w = 73.0;
                     else if (w < 70) w = 73.0 + w;
                     return st[3] ? [st[0], w, st[2], st[3]] : [st[0], w, st[2]];
                 });
                 newExList.push({ e: name, s: fixedSets });
-            } else if (name === 'Lat Pulldown (Cable)') {
-                // Separa bloques cada vez que la numeración de series vuelve a 1
-                var blocks = [];
-                var curr = [];
-                ex.s.forEach(function (st) {
-                    if (String(st[0]) === '1' && curr.length > 0) {
-                        blocks.push(curr);
-                        curr = [];
-                    }
-                    curr.push(st);
-                });
-                if (curr.length) blocks.push(curr);
-
-                var grips = blocks.map(function (b) {
-                    var notes = b.map(function (st) { return (st[3] || '').toLowerCase(); }).join(' ');
-                    if (notes.indexOf('neutro') >= 0) return 'Lat Pulldown (Cable) - Agarre Neutro';
-                    if (notes.indexOf('prono') >= 0 || notes.indexOf('abierto') >= 0 || notes.indexOf('normal') >= 0) return 'Lat Pulldown (Cable) - Agarre Prono / Abierto';
-                    return null;
-                });
-
-                grips.forEach(function (g, i) {
-                    if (!g) {
-                        if (grips.length === 2 && grips[1 - i]) {
-                            grips[i] = grips[1 - i].indexOf('Neutro') >= 0
-                                ? 'Lat Pulldown (Cable) - Agarre Prono / Abierto'
-                                : 'Lat Pulldown (Cable) - Agarre Neutro';
-                        } else {
-                            grips[i] = 'Lat Pulldown (Cable) - Agarre Prono / Abierto';
-                        }
-                    }
-                });
-
-                blocks.forEach(function (b, i) {
-                    newExList.push({ e: grips[i], s: b });
-                });
+            } else if (name === PULL) {
+                // Sus bloques, en el mismo orden en que se separaron arriba
+                var count = 0;
+                ex.s.forEach(function (st, k) { if (k === 0 || String(st[0]) === '1') count++; });
+                for (var b = 0; b < count; b++, nextBlock++) {
+                    newExList.push({ e: grips[nextBlock], s: blocks[nextBlock] });
+                }
             } else {
                 newExList.push({ e: name, s: ex.s });
             }
@@ -1078,12 +1089,15 @@ var IronCore = (function () {
 
         var grouped = {};
         var order = [];
+        var badDates = 0;
         for (var i = 1; i < lines.length; i++) {
             var cols = parseCSVLine(lines[i], sep);
             var ord = cols[idxS] || '';
             if (ord.toLowerCase().indexOf('temporizador') >= 0) continue;
             var f = cols[idxF];
             if (!f) continue;
+            // Solo fechas de Strong (AAAA-MM-DD HH:MM): otra forma (3/12/2026) se leería mal
+            if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(f)) { badDates++; continue; }
             if (!grouped[f]) {
                 grouped[f] = { f: f, n: cols[idxN] || 'Entrenamiento', b: cols[idxN] || 'Entrenamiento', d: cols[idxD] || '', x: [] };
                 order.push(f);
@@ -1099,7 +1113,9 @@ var IronCore = (function () {
             var nt = idxNt >= 0 ? (cols[idxNt] || '').trim() : '';
             exObj.s.push(nt ? [ord, w, r, nt] : [ord, w, r]);
         }
-        return order.map(function (f) { return applyV2SessionRules(grouped[f]); });
+        var sessions = order.map(function (f) { return applyV2SessionRules(grouped[f]); });
+        sessions.badDates = badDates;
+        return sessions;
     }
 
     // Rutina real (diseño §4): [nombre, nº de series]
@@ -1165,7 +1181,8 @@ var IronCore = (function () {
                 if (!last) return;
                 ex.sets.forEach(function (set, i) {
                     var src = last.sets[i];
-                    if (!src) return;
+                    // La última vez no hubo esta serie: nada de valores de una sesión más antigua
+                    if (!src) { set.prevWeight = ''; set.prevReps = ''; return; }
                     set.prevWeight = String(src.weight);
                     set.prevReps = String(src.reps);
                 });
@@ -1211,10 +1228,12 @@ var IronCore = (function () {
 
     // Añade las sesiones originales de Strong que falten. Nunca sustituye una que ya
     // esté: puede ser una versión más completa reimportada después (CSV con duración).
-    function withStrongSeed(history) {
+    // deletedIds: sesiones de Strong que el usuario borró a propósito (no vuelven)
+    function withStrongSeed(history, deletedIds) {
         var out = (history || []).slice();
         var have = {};
         out.forEach(function (r) { var k = minuteKey(r.id); if (k) have[k] = true; });
+        (deletedIds || []).forEach(function (id) { var k = minuteKey(id); if (k) have[k] = true; });
         STRONG_SEED.forEach(function (sess) {
             var rec = convertStrongSession(sess);
             if (!have[minuteKey(rec.id)]) out.push(rec);
@@ -1862,10 +1881,11 @@ var IronCore = (function () {
 
                 appState.history = readStoredJSON(STORAGE_KEYS.HISTORY, [], Array.isArray);
                 // Sin rutina guardada (o dañada): la de fábrica, con las marcas del historial
-                appState.routine = readStoredJSON(STORAGE_KEYS.ROUTINE, null, v => Array.isArray(v) && v.length > 0)
-                    || IronCore.refreshPrevMarks(JSON.parse(JSON.stringify(DEFAULT_ROUTINE)), appState.history);
+                const storedRoutine = readStoredJSON(STORAGE_KEYS.ROUTINE, null, v => Array.isArray(v) && v.length > 0);
                 const savedSettings = readStoredJSON(STORAGE_KEYS.SETTINGS, {}, v => v && typeof v === 'object');
                 appState.settings = { ...appState.settings, ...savedSettings };
+                appState.routine = storedRoutine
+                    || IronCore.refreshPrevMarks(applyRoutineRenames(JSON.parse(JSON.stringify(DEFAULT_ROUTINE))), appState.history);
                 if (!(Number(appState.settings.defaultRestSeconds) > 0)) appState.settings.defaultRestSeconds = 120;
                 // Mejora 5: descanso genérico de 2 min, también en móviles con otro valor guardado (una sola vez)
                 if (!appState.settings.rest120Applied) {
@@ -1892,11 +1912,13 @@ var IronCore = (function () {
                 appState.activeDayIndex = Math.min(Math.max(0, migrated.activeDayIndex), appState.routine.length - 1);
 
                 if (savedVersion < IronCore.DATA_VERSION) {
-                    saveRoutine();
-                    saveHistory();
+                    const saved = [saveRoutine(), saveHistory()].every(Boolean);
                     saveSettings();
-                    localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, String(appState.activeDayIndex));
-                    localStorage.setItem(STORAGE_KEYS.DATA_VERSION, String(IronCore.DATA_VERSION));
+                    // Si no se pudo guardar, la versión no sube: la actualización se repite la próxima vez
+                    if (saved) {
+                        localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, String(appState.activeDayIndex));
+                        localStorage.setItem(STORAGE_KEYS.DATA_VERSION, String(IronCore.DATA_VERSION));
+                    }
                 }
 
                 if (damagedKeys.length) {
@@ -1907,26 +1929,40 @@ var IronCore = (function () {
             } catch (error) {
                 console.error('Error cargando datos de localStorage:', error);
                 if (!Array.isArray(appState.routine) || !appState.routine.length) {
-                    appState.routine = JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
+                    appState.routine = applyRoutineRenames(JSON.parse(JSON.stringify(DEFAULT_ROUTINE)));
                 }
                 if (!Array.isArray(appState.history)) appState.history = [];
             }
         }
 
+        // Devuelven true si se guardó (false: memoria llena u otro error)
         function saveRoutine() {
             try {
                 localStorage.setItem(STORAGE_KEYS.ROUTINE, JSON.stringify(appState.routine));
+                return true;
             } catch (e) {
                 showToast('Error al guardar en memoria local', 'error');
+                return false;
             }
         }
 
         function saveHistory() {
             try {
                 localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(appState.history));
+                return true;
             } catch (e) {
                 showToast('Error al guardar historial', 'error');
+                return false;
             }
+        }
+
+        // Pone en la rutina los nombres cambiados «En todo» (Restaurar rutina, copias)
+        function applyRoutineRenames(routine) {
+            const renames = appState.settings.renames;
+            (routine || []).forEach(d => (d.exercises || []).forEach(ex => {
+                ex.name = IronCore.resolveRename(ex.name, renames);
+            }));
+            return routine;
         }
 
         function saveSettings() {
@@ -2039,6 +2075,7 @@ var IronCore = (function () {
             localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, index.toString());
             renderDayTabs();
             renderWorkoutDay();
+            checkStaleWorkout();
         }
 
         /**
@@ -2377,17 +2414,19 @@ ${inputs}
 
             // Mejora 20: si su descanso sigue en marcha, desmarcar (para corregir peso o
             // repeticiones) no lo para, y volver a marcar no lo reinicia.
+            // Si su descanso ya estaba hecho (se está corrigiendo la serie), tampoco
+            // empieza otro: así no se corta el descanso de otra serie que esté en marcha.
             const restRunning = restIsRunningFor(exerciseId, setIndex);
             if (set.completed) {
                 if (!set.weight && set.prevWeight) set.weight = set.prevWeight;
                 if (!set.reps && set.prevReps) set.reps = set.prevReps;
+                set.completedAt = Date.now(); // para detectar un entreno que se quedó sin guardar
 
-                if (!restRunning) {
-                    set.restDone = false;
-                    if (!IronCore.isCardio(ex)) startRestTimer(defaultRest(), { dayIndex: appState.activeDayIndex, exerciseId, setIndex });
+                if (!restRunning && !set.restDone && !IronCore.isCardio(ex)) {
+                    startRestTimer(defaultRest(), { dayIndex: appState.activeDayIndex, exerciseId, setIndex });
                 }
-            } else if (!restRunning) {
-                set.restDone = false;
+            } else {
+                delete set.completedAt;
             }
 
             saveRoutine();
@@ -2768,7 +2807,7 @@ ${inputs}
 
         // Historial con las sesiones originales de Strong y los nombres ya cambiados
         function withSeedAndRenames(history) {
-            return IronCore.applyRenames(IronCore.withStrongSeed(history), appState.settings.renames);
+            return IronCore.applyRenames(IronCore.withStrongSeed(history, appState.settings.deletedStrong), appState.settings.renames);
         }
 
         function confirmDeleteExercise(exerciseId) {
@@ -2788,8 +2827,8 @@ ${inputs}
         /**
          * 7. FINALIZAR Y GUARDAR ENTRENAMIENTO EN EL HISTORIAL
          */
-        function finishWorkout() {
-            const day = appState.routine[appState.activeDayIndex];
+        // Series marcadas del día, listas para el historial
+        function collectWorkout(day) {
             let completedSetsCount = 0;
             let totalVolume = 0;
             const recordedExercises = [];
@@ -2811,6 +2850,51 @@ ${inputs}
                     });
                 }
             });
+            return { recordedExercises, completedSetsCount, totalVolume };
+        }
+
+        // Guarda el entreno del día con la fecha indicada y deja el día vacío.
+        // Si el historial no se puede guardar, no toca las series y devuelve false.
+        function saveDayWorkout(day, when, durationMins) {
+            const w = collectWorkout(day);
+            const workoutRecord = {
+                id: 'w_' + Date.now(),
+                date: when.toISOString(),
+                dayTitle: day.title,
+                focus: day.focus,
+                durationMins,
+                totalSets: w.completedSetsCount,
+                totalVolume: Math.round(w.totalVolume),
+                source: 'ironlog',
+                exercises: w.recordedExercises
+            };
+
+            appState.history.unshift(workoutRecord);
+            appState.history.sort((a, b) => new Date(b.date) - new Date(a.date));
+            if (!saveHistory()) {
+                appState.history = appState.history.filter(h => h !== workoutRecord);
+                showToast('No se pudo guardar el entreno (memoria llena). Tus series siguen aquí: haz un Backup JSON en Ajustes', 'error');
+                return false;
+            }
+
+            day.exercises.forEach(ex => {
+                ex.sets.forEach(s => {
+                    s.weight = '';
+                    s.reps = '';
+                    s.completed = false;
+                    s.restDone = false;
+                    delete s.completedAt;
+                });
+            });
+            // «Anterior» de todos los días: la última vez que se hizo cada ejercicio
+            appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
+            saveRoutine();
+            return true;
+        }
+
+        function finishWorkout() {
+            const day = appState.routine[appState.activeDayIndex];
+            const { completedSetsCount, totalVolume } = collectWorkout(day);
 
             if (completedSetsCount === 0) {
                 showToast('Marca al menos una serie completada (OK) antes de guardar', 'error');
@@ -2824,40 +2908,46 @@ ${inputs}
                     // Sin cronómetro no se inventa la duración (antes ponía 45 min)
                     const elapsed = IronCore.sessionElapsed(sessionClock, Date.now());
                     const durationMins = elapsed > 0 ? Math.max(1, Math.round(elapsed / 60)) : null;
-
-                    const workoutRecord = {
-                        id: 'w_' + Date.now(),
-                        date: new Date().toISOString(),
-                        dayTitle: day.title,
-                        focus: day.focus,
-                        durationMins,
-                        totalSets: completedSetsCount,
-                        totalVolume: Math.round(totalVolume),
-                        source: 'ironlog',
-                        exercises: recordedExercises
-                    };
-
-                    appState.history.unshift(workoutRecord);
-                    saveHistory();
-
-                    day.exercises.forEach(ex => {
-                        ex.sets.forEach(s => {
-                            if (s.completed) {
-                                if (s.weight !== '') s.prevWeight = s.weight;
-                                if (s.reps !== '') s.prevReps = s.reps;
-                            }
-                            s.weight = '';
-                            s.reps = '';
-                            s.completed = false;
-                            s.restDone = false;
-                        });
-                    });
-
-                    saveRoutine();
+                    if (!saveDayWorkout(day, new Date(), durationMins)) return;
                     stopAndHideTimer();
                     resetSessionTimer();
                     renderWorkoutDay();
                     showToast('¡Entrenamiento guardado con éxito!');
+                }
+            );
+        }
+
+        // Un día con series marcadas hace más de 12 h es un entreno que no se guardó:
+        // se pregunta si guardarlo con su fecha o descartarlo
+        const STALE_MS = 12 * 3600 * 1000;
+        function checkStaleWorkout() {
+            const day = appState.routine[appState.activeDayIndex];
+            if (!day) return;
+            const stamps = [];
+            day.exercises.forEach(ex => ex.sets.forEach(s => { if (s.completed && s.completedAt) stamps.push(s.completedAt); }));
+            if (!stamps.length || Date.now() - Math.max(...stamps) < STALE_MS) return;
+            const when = new Date(Math.min(...stamps));
+            const fecha = when.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+            showConfirmModal(
+                'Entreno sin guardar',
+                `«${day.title}» tiene series marcadas del ${fecha} que no se guardaron. ¿Lo guardo en el historial con esa fecha o lo descarto?`,
+                () => {
+                    if (!saveDayWorkout(day, when, null)) return;
+                    renderWorkoutDay();
+                    showToast('Entreno guardado con su fecha');
+                },
+                {
+                    okText: 'Guardar',
+                    cancelText: 'Descartar',
+                    onCancel: () => {
+                        day.exercises.forEach(ex => ex.sets.forEach(s => {
+                            s.weight = ''; s.reps = ''; s.completed = false; s.restDone = false;
+                            delete s.completedAt;
+                        }));
+                        saveRoutine();
+                        renderWorkoutDay();
+                        showToast('Series descartadas');
+                    }
                 }
             );
         }
@@ -3045,7 +3135,15 @@ ${inputs}
             try {
                 const ctx = getAudioCtx();
                 if (!ctx) return 'sin audio';
-                if (ctx.state !== 'running') ctx.resume().catch(() => {});
+                if (ctx.state !== 'running') {
+                    // Audio suspendido (sin toque en pantalla): si no arranca al momento, no se
+                    // programa, para que no suene minutos después en el siguiente toque
+                    const asked = Date.now();
+                    ctx.resume().then(() => {
+                        if (Date.now() - asked < 1500) scheduleBell(ctx, ctx.currentTime + 0.03);
+                    }).catch(() => {});
+                    return 'webaudio ' + ctx.state;
+                }
                 scheduleBell(ctx, ctx.currentTime + 0.03);
                 return 'webaudio ' + ctx.state;
             } catch (e) {
@@ -3316,6 +3414,11 @@ ${inputs}
             showConfirmModal('Borrar registro', '¿Eliminar este entrenamiento del historial?', () => {
                 const removed = appState.history.find(h => h.id === id);
                 appState.history = appState.history.filter(h => h.id !== id);
+                // Una sesión de Strong borrada no vuelve al restaurar una copia
+                if (removed && String(removed.id).indexOf('strong_') === 0) {
+                    appState.settings.deletedStrong = [...(appState.settings.deletedStrong || []), removed.id];
+                    saveSettings();
+                }
                 // «Anterior» deja de mostrar los pesos del entreno borrado: vuelve a los del
                 // anterior y, si era la única vez que se hizo el ejercicio, se queda vacío
                 appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
@@ -3602,10 +3705,17 @@ ${inputs}
         // ----- Importar de Strong -----
         function applyStrongImport(sessions, failedChunks) {
             if (!sessions.length) {
-                showToast(failedChunks ? 'No encuentro la fecha del entreno en el texto' : 'No se encontró ningún entreno', 'error');
+                showToast(failedChunks ? 'No encuentro la fecha del entreno (¿es un archivo de Strong?)' : 'No se encontró ningún entreno', 'error');
                 return;
             }
-            const records = IronCore.applyRenames(sessions.map(s => IronCore.convertStrongSession(s)), appState.settings.renames);
+            let records;
+            try {
+                records = IronCore.applyRenames(sessions.map(s => IronCore.convertStrongSession(s)), appState.settings.renames);
+            } catch (e) {
+                console.error(e);
+                showToast('No se pudo importar: el archivo tiene un formato que no entiendo', 'error');
+                return;
+            }
             const res = IronCore.mergeStrongRecords(appState.history, records);
             appState.history = res.history;
             appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
@@ -3648,9 +3758,12 @@ ${inputs}
             const sessions = [];
             let failed = 0;
             for (const f of files) {
-                const text = await f.text();
+                let text;
+                try { text = await f.text(); } catch (e) { failed++; continue; }
                 if (/\.csv$/i.test(f.name)) {
-                    sessions.push(...IronCore.parseStrongCSV(text));
+                    const parsed = IronCore.parseStrongCSV(text);
+                    sessions.push(...parsed);
+                    failed += parsed.badDates || 0; // filas con una fecha que no es de Strong
                 } else {
                     const r = parseStrongTextChunks(text);
                     sessions.push(...r.sessions);
@@ -3689,32 +3802,21 @@ ${inputs}
             reader.onload = function(e) {
                 try {
                     const data = JSON.parse(e.target.result);
-                    if (data.routine && Array.isArray(data.routine)) {
-                        // Una copia anterior a la Mejora 8 traería el Día 7 de fábrica: se deja libre
-                        appState.routine = IronCore.emptyFreeDay(data.routine);
-                        // Se mezclan con los actuales: una copia antigua sin algún ajuste no lo borra
-                        if (data.settings && typeof data.settings === 'object') {
-                            const renames = { ...(appState.settings.renames || {}), ...(data.settings.renames || {}) };
-                            appState.settings = { ...appState.settings, ...data.settings, renames };
-                        }
-                        if (!(Number(appState.settings.defaultRestSeconds) > 0)) appState.settings.defaultRestSeconds = 120;
-                        // Una copia antigua nunca borra el historial de Strong (y respeta los nombres cambiados)
-                        appState.history = withSeedAndRenames(Array.isArray(data.history) ? data.history : []);
-                        // Una copia anterior a la Mejora 15 trae los nombres antiguos de las aperturas
-                        IronCore.mergeFlyVariants(appState.routine, appState.history);
-
-                        saveRoutine();
-                        saveHistory();
-                        saveSettings();
-                        appState.activeDayIndex = 0;
-                        localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, '0');
-                        renderDayTabs();
-                        renderWorkoutDay();
-                        renderSettingsUI();
-                        showToast('Copia restaurada correctamente');
-                    } else {
+                    if (!(data.routine && Array.isArray(data.routine))) {
                         showToast('El archivo JSON no es válido', 'error');
+                        return;
                     }
+                    // Restaurar sustituye todo: se pregunta antes, con lo que trae la copia
+                    const backupHistory = Array.isArray(data.history) ? data.history : [];
+                    const lastMs = Math.max(0, ...backupHistory.map(h => new Date(h.date).getTime() || 0));
+                    const lastText = lastMs ? `, el último del ${new Date(lastMs).toLocaleDateString('es-ES')}` : '';
+                    showConfirmModal(
+                        '¿Restaurar esta copia?',
+                        `La copia trae ${backupHistory.length} entrenos${lastText}. Ahora tienes ${appState.history.length}. ` +
+                        'Se sustituyen la rutina y el historial actuales: lo entrenado después de la copia se pierde.',
+                        () => restoreBackup(data, backupHistory),
+                        { okText: 'Restaurar' }
+                    );
                 } catch (err) {
                     showToast('Error al leer el archivo', 'error');
                 }
@@ -3723,12 +3825,41 @@ ${inputs}
             event.target.value = '';
         }
 
+        function restoreBackup(data, backupHistory) {
+            // Una copia anterior a la Mejora 8 traería el Día 7 de fábrica: se deja libre
+            appState.routine = IronCore.emptyFreeDay(data.routine);
+            // Se mezclan con los actuales: una copia antigua sin algún ajuste no lo borra
+            if (data.settings && typeof data.settings === 'object') {
+                const renames = { ...(appState.settings.renames || {}), ...(data.settings.renames || {}) };
+                const deletedStrong = [...new Set([...(appState.settings.deletedStrong || []), ...(data.settings.deletedStrong || [])])];
+                appState.settings = { ...appState.settings, ...data.settings, renames, deletedStrong };
+            }
+            if (!(Number(appState.settings.defaultRestSeconds) > 0)) appState.settings.defaultRestSeconds = 120;
+            // Una copia antigua nunca borra el historial de Strong (y respeta los nombres cambiados)
+            appState.history = withSeedAndRenames(backupHistory);
+            // Una copia anterior a la Mejora 15 trae los nombres antiguos de las aperturas
+            IronCore.mergeFlyVariants(appState.routine, appState.history);
+            // …y una anterior a la Mejora 16, los jalones del 06/11 y del 11/10 sin corregir
+            IronCore.fixJalones(appState.history, appState.settings.renames);
+            appState.routine = IronCore.refreshPrevMarks(applyRoutineRenames(appState.routine), appState.history);
+
+            const saved = [saveRoutine(), saveHistory()].every(Boolean);
+            saveSettings();
+            appState.activeDayIndex = 0;
+            try { localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, '0'); } catch (e) { /* sin espacio */ }
+            renderDayTabs();
+            renderWorkoutDay();
+            renderSettingsUI();
+            if (saved) showToast('Copia restaurada correctamente');
+            else showToast('La copia no se pudo guardar entera (memoria llena). No cierres la app y haz un Backup JSON', 'error');
+        }
+
         function confirmResetRoutine() {
             showConfirmModal(
                 '¿Restaurar rutina original?',
                 'Se volverán a cargar los 6 días + 1 opcional por defecto. Tu historial guardado se mantendrá intacto.',
                 () => {
-                    appState.routine = IronCore.refreshPrevMarks(IronCore.buildDefaultRoutine(), appState.history);
+                    appState.routine = IronCore.refreshPrevMarks(applyRoutineRenames(IronCore.buildDefaultRoutine()), appState.history);
                     appState.activeDayIndex = 0;
                     saveRoutine();
                     renderDayTabs();
@@ -3846,6 +3977,7 @@ ${inputs}
             loadTimers();
             tickClocks();
             startClockLoop();
+            checkStaleWorkout();
         });
 
         // Chart.js llega aparte (async): si Progreso ya estaba abierto, se redibuja

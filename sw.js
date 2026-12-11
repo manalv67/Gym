@@ -3,7 +3,7 @@
 //   conexión o tarda más de 3 s, la copia guardada.
 // - Tailwind, Chart.js y la fuente: primero la copia guardada (no cambian).
 // Al cambiar algo de este archivo, sube el número de CACHE.
-const CACHE = 'ironlog-v12';
+const CACHE = 'ironlog-v13';
 const NETWORK_TIMEOUT_MS = 3000;
 
 // Dibujos de los ejercicios (Mejora 3): se guardan al instalar para verlos sin internet
@@ -41,15 +41,22 @@ self.addEventListener('install', event => {
         // cache: 'reload' = bajarlo de internet, no de la caché del navegador
         // (si no, al subir CACHE se puede guardar otra vez el dibujo antiguo)
         await cache.addAll(APP_SHELL.map(url => new Request(url, { cache: 'reload' })));
-        // Si falta algún dibujo, la app se instala igual
-        await Promise.all(EXERCISE_IMAGES.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})));
-        // Los de otros dominios se guardan uno a uno: si falla uno, no bloquea al resto
-        await Promise.all(CDN_ASSETS.map(async url => {
+        // Si falla una descarga, se copia la de la versión anterior (si la hay):
+        // al activar se borra la caché vieja y no debe perderse la copia buena
+        async function putOrKeepOld(url, download) {
             try {
-                const res = await fetch(url, { mode: 'no-cors' });
+                const res = await download();
+                if (!res || (res.type !== 'opaque' && !res.ok)) throw new Error('descarga fallida');
                 await cache.put(url, res);
-            } catch (e) { /* se guardará la próxima vez que se use */ }
-        }));
+            } catch (e) {
+                const old = await caches.match(url, { ignoreVary: true });
+                if (old) await cache.put(url, old);
+            }
+        }
+        await Promise.all(EXERCISE_IMAGES.map(url => putOrKeepOld(url, () => fetch(new Request(url, { cache: 'reload' })))));
+        await Promise.all(CDN_ASSETS.map(url => putOrKeepOld(url, () => fetch(url, { mode: 'no-cors' }))));
+        // Sin Tailwind la app se ve sin diseño: mejor no instalar y seguir con la versión anterior
+        if (!(await cache.match(CDN_ASSETS[0], { ignoreVary: true }))) throw new Error('falta Tailwind');
         await self.skipWaiting();
     })());
 });
@@ -57,7 +64,8 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
     event.waitUntil((async () => {
         const keys = await caches.keys();
-        await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+        // Solo las cachés de IronLog: el dominio github.io es compartido con otras webs
+        await Promise.all(keys.filter(k => k.startsWith('ironlog-') && k !== CACHE).map(k => caches.delete(k)));
         await self.clients.claim();
     })());
 });
@@ -68,17 +76,32 @@ function isAppPage(request) {
         (url.origin === self.location.origin && /\/(index\.html)?$/.test(url.pathname));
 }
 
-async function networkFirst(request) {
+// Baja la página entera (no solo las cabeceras) y, si está bien, la guarda.
+// Aunque llegue después de los 3 s, se guarda igual para la próxima vez.
+function fetchAppPage(request) {
+    return fetch(request).then(async res => {
+        if (!res.ok) return res;
+        const body = await res.blob();
+        const full = new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+        const cache = await caches.open(CACHE);
+        await cache.put('./index.html', full.clone());
+        return full;
+    });
+}
+
+async function networkFirst(network) {
     const cache = await caches.open(CACHE);
+    const cached = async () => (await cache.match('./index.html')) || (await cache.match('./'));
     try {
         const res = await Promise.race([
-            fetch(request),
+            network,
             new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), NETWORK_TIMEOUT_MS))
         ]);
-        if (res && res.ok) cache.put('./index.html', res.clone());
+        // Una página de error de GitHub (404, 503…) no sustituye a la copia buena
+        if (!res.ok) return (await cached()) || res;
         return res;
     } catch (e) {
-        return (await cache.match('./index.html')) || (await cache.match('./')) || Response.error();
+        return (await cached()) || Response.error();
     }
 }
 
@@ -101,5 +124,11 @@ self.addEventListener('fetch', event => {
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
     if (!/^https?:$/.test(url.protocol)) return;
-    event.respondWith(isAppPage(request) ? networkFirst(request) : cacheFirst(request));
+    if (isAppPage(request)) {
+        const network = fetchAppPage(request);
+        event.waitUntil(network.catch(() => {}));
+        event.respondWith(networkFirst(network));
+    } else {
+        event.respondWith(cacheFirst(request));
+    }
 });
