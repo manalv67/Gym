@@ -587,78 +587,70 @@ var IronCore = (function () {
 
     var GROUPS = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Brazos', 'Core', 'Cardio', 'Otro'];
 
-    // Catálogo: nombre en IronLog, grupo muscular y nombres equivalentes en Strong
+    // Catálogo: nombre en IronLog y grupo muscular
     var EXERCISE_CATALOG = [
-        { name: 'Press de pecho en máquina', group: 'Pecho', strongNames: ['Chest Press (Machine)'] },
-        // Mejora 15: un ejercicio con tres variantes. En Strong salía como «Chest Fly (Band)»
+        { name: 'Press de pecho en máquina', group: 'Pecho' },
+        // Mejora 15: un ejercicio con tres variantes
         // y una vez como «Cable Crossover»; los dos eran la variante normal.
-        { name: 'Aperturas en polea', group: 'Pecho', strongNames: ['Chest Fly (Band)', 'Cable Crossover'] },
-        { name: 'Aperturas en polea alta', group: 'Pecho', strongNames: [] },
-        { name: 'Aperturas en polea baja', group: 'Pecho', strongNames: [] },
-        { name: 'Press banca en multipower', group: 'Pecho', strongNames: ['Bench Press (Smith Machine)'] },
-        { name: 'Press banca con barra', group: 'Pecho', strongNames: ['Bench Press (Barbell)'] },
-        { name: 'Flexiones', group: 'Pecho', strongNames: ['Push Up'] },
-        { name: 'Press inclinado con mancuernas', group: 'Pecho', strongNames: ['Incline Bench Press (Dumbbell)'] },
-        { name: 'Press inclinado en multipower', group: 'Pecho', strongNames: ['Incline Bench Press (Smith Machine)'] },
-        { name: 'Press inclinado con barra', group: 'Pecho', strongNames: ['Incline Bench Press (Barbell)'] },
-        { name: 'Crunch en máquina', group: 'Core', strongNames: ['Crunch (Machine)'] },
-        { name: 'Elevación de rodillas (silla)', group: 'Core', strongNames: ["Knee Raise (Captain's Chair)"] },
-        { name: 'Extensión de cuádriceps', group: 'Pierna', strongNames: ['Leg Extension (Machine)'] },
-        { name: 'Prensa', group: 'Pierna', strongNames: ['Leg Press'] },
-        { name: 'Prensa sentado en máquina', group: 'Pierna', strongNames: ['Seated Leg Press (Machine)'] },
-        { name: 'Curl femoral tumbado', group: 'Pierna', strongNames: ['Lying Leg Curl (Machine)'] },
-        { name: 'Curl femoral sentado', group: 'Pierna', strongNames: ['Seated Leg Curl (Machine)'] },
-        { name: 'Abductores en máquina', group: 'Pierna', strongNames: ['Hip Abductor (Machine)'] },
-        { name: 'Aductores en máquina', group: 'Pierna', strongNames: ['Hip Adductor (Machine)'] },
-        { name: 'Gemelos en prensa', group: 'Pierna', strongNames: ['Calf Press on Seated Leg Press'] },
-        { name: 'Hip thrust con barra', group: 'Pierna', strongNames: ['Hip Thrust (Barbell)'] },
-        { name: 'Sentadilla hack', group: 'Pierna', strongNames: ['Hack Squat'] },
-        { name: 'Jalón agarre neutro', group: 'Espalda', strongNames: ['Lat Pulldown (Cable) - Agarre Neutro'] },
-        { name: 'Jalón agarre prono/abierto', group: 'Espalda', strongNames: ['Lat Pulldown (Cable) - Agarre Prono / Abierto'] },
-        { name: 'Jalón en máquina', group: 'Espalda', strongNames: ['Lat Pulldown (Machine)'] },
-        { name: 'Pullover en polea', group: 'Espalda', strongNames: ['Pullover Cable'] },
-        { name: 'Remo sentado en máquina', group: 'Espalda', strongNames: ['Seated Row (Machine)'] },
-        { name: 'Remo sentado en polea', group: 'Espalda', strongNames: ['Seated Row (Cable)'] },
-        { name: 'Remo sentado especial', group: 'Espalda', strongNames: ['Seated Row Especial'] },
-        { name: 'Remo a una mano con mancuerna', group: 'Espalda', strongNames: ['Bent Over One Arm Row (Dumbbell)'] },
-        { name: 'Hiperextensiones en máquina', group: 'Espalda', strongNames: ['Back Extension (Machine)'] },
-        { name: 'Press de hombro en máquina', group: 'Hombro', strongNames: ['Shoulder Press (Machine)'] },
-        { name: 'Press militar en multipower', group: 'Hombro', strongNames: ['Overhead Press (Smith Machine)'] },
-        { name: 'Press Arnold', group: 'Hombro', strongNames: ['Arnold Press (Dumbbell)'] },
-        { name: 'Elevaciones laterales', group: 'Hombro', strongNames: ['Lateral Raise (Dumbbell)'] },
-        { name: 'Elevaciones laterales en máquina', group: 'Hombro', strongNames: ['Lateral Raise (Machine)'] },
-        { name: 'Elevación frontal con disco', group: 'Hombro', strongNames: ['Front Raise (Plate)'] },
-        { name: 'Remo al mentón', group: 'Hombro', strongNames: ['Upright Row (Dumbbell)'] },
-        { name: 'Pájaros con mancuernas', group: 'Hombro', strongNames: ['Reverse Fly (Dumbbell)'] },
-        { name: 'Encogimientos con mancuernas', group: 'Hombro', strongNames: ['Shrug (Dumbbell)'] },
-        { name: 'Tríceps en polea, barra recta', group: 'Brazos', strongNames: ['Triceps Pushdown (Cable - Straight Bar)'] },
-        { name: 'Tríceps en polea con cuerda', group: 'Brazos', strongNames: ['Tríceps Pushdown Cuerda'] },
-        { name: 'Extensión de tríceps en polea', group: 'Brazos', strongNames: ['Triceps Extension (Cable)'] },
-        { name: 'Extensión de tríceps', group: 'Brazos', strongNames: ['Triceps Extension'] },
-        { name: 'Patada de tríceps en polea', group: 'Brazos', strongNames: ['Cable Kickback'] },
-        { name: 'Patada de tríceps con mancuerna', group: 'Brazos', strongNames: ['Kick Back Dumbbel'] },
-        { name: 'Fondos de tríceps', group: 'Brazos', strongNames: ['Triceps Dip'] },
-        { name: 'Curl de bíceps con mancuernas', group: 'Brazos', strongNames: ['Bicep Curl (Dumbbell)'] },
-        { name: 'Curl de bíceps en polea', group: 'Brazos', strongNames: ['Bicep Curl (Cable)'] },
-        { name: 'Curl martillo con mancuernas', group: 'Brazos', strongNames: ['Hammer Curl (Dumbbell)'] },
-        { name: 'Curl predicador en máquina', group: 'Brazos', strongNames: ['Preacher Curl (Machine)'] },
-        { name: 'Curl predicador con mancuerna', group: 'Brazos', strongNames: ['Preacher Curl (Dumbbell)'] },
+        { name: 'Aperturas en polea', group: 'Pecho' },
+        { name: 'Aperturas en polea alta', group: 'Pecho' },
+        { name: 'Aperturas en polea baja', group: 'Pecho' },
+        { name: 'Press banca en multipower', group: 'Pecho' },
+        { name: 'Press banca con barra', group: 'Pecho' },
+        { name: 'Flexiones', group: 'Pecho' },
+        { name: 'Press inclinado con mancuernas', group: 'Pecho' },
+        { name: 'Press inclinado en multipower', group: 'Pecho' },
+        { name: 'Press inclinado con barra', group: 'Pecho' },
+        { name: 'Crunch en máquina', group: 'Core' },
+        { name: 'Elevación de rodillas (silla)', group: 'Core' },
+        { name: 'Extensión de cuádriceps', group: 'Pierna' },
+        { name: 'Prensa', group: 'Pierna' },
+        { name: 'Prensa sentado en máquina', group: 'Pierna' },
+        { name: 'Curl femoral tumbado', group: 'Pierna' },
+        { name: 'Curl femoral sentado', group: 'Pierna' },
+        { name: 'Abductores en máquina', group: 'Pierna' },
+        { name: 'Aductores en máquina', group: 'Pierna' },
+        { name: 'Gemelos en prensa', group: 'Pierna' },
+        { name: 'Hip thrust con barra', group: 'Pierna' },
+        { name: 'Sentadilla hack', group: 'Pierna' },
+        { name: 'Jalón agarre neutro', group: 'Espalda' },
+        { name: 'Jalón agarre prono/abierto', group: 'Espalda' },
+        { name: 'Jalón en máquina', group: 'Espalda' },
+        { name: 'Pullover en polea', group: 'Espalda' },
+        { name: 'Remo sentado en máquina', group: 'Espalda' },
+        { name: 'Remo sentado en polea', group: 'Espalda' },
+        { name: 'Remo sentado especial', group: 'Espalda' },
+        { name: 'Remo a una mano con mancuerna', group: 'Espalda' },
+        { name: 'Hiperextensiones en máquina', group: 'Espalda' },
+        { name: 'Press de hombro en máquina', group: 'Hombro' },
+        { name: 'Press militar en multipower', group: 'Hombro' },
+        { name: 'Press Arnold', group: 'Hombro' },
+        { name: 'Elevaciones laterales', group: 'Hombro' },
+        { name: 'Elevaciones laterales en máquina', group: 'Hombro' },
+        { name: 'Elevación frontal con disco', group: 'Hombro' },
+        { name: 'Remo al mentón', group: 'Hombro' },
+        { name: 'Pájaros con mancuernas', group: 'Hombro' },
+        { name: 'Encogimientos con mancuernas', group: 'Hombro' },
+        { name: 'Tríceps en polea, barra recta', group: 'Brazos' },
+        { name: 'Tríceps en polea con cuerda', group: 'Brazos' },
+        { name: 'Extensión de tríceps en polea', group: 'Brazos' },
+        { name: 'Extensión de tríceps', group: 'Brazos' },
+        { name: 'Patada de tríceps en polea', group: 'Brazos' },
+        { name: 'Patada de tríceps con mancuerna', group: 'Brazos' },
+        { name: 'Fondos de tríceps', group: 'Brazos' },
+        { name: 'Curl de bíceps con mancuernas', group: 'Brazos' },
+        { name: 'Curl de bíceps en polea', group: 'Brazos' },
+        { name: 'Curl martillo con mancuernas', group: 'Brazos' },
+        { name: 'Curl predicador en máquina', group: 'Brazos' },
+        { name: 'Curl predicador con mancuerna', group: 'Brazos' },
         // Cardio (Mejora 10): se apunta en minutos, guardados en "reps", sin peso
-        { name: 'Elíptica', group: 'Cardio', strongNames: [] }
+        { name: 'Elíptica', group: 'Cardio' }
     ];
 
-    var BY_STRONG = {};
     var BY_NAME = {};
     EXERCISE_CATALOG.forEach(function (e) {
         BY_NAME[e.name] = e;
-        e.strongNames.forEach(function (s) { BY_STRONG[s] = e; });
     });
-
-    function translateStrongName(strongName) {
-        var key = String(strongName || '').trim();
-        var e = BY_STRONG[key];
-        return e ? { name: e.name, group: e.group } : { name: key, group: 'Otro' };
-    }
 
     function groupForExercise(name) {
         var e = BY_NAME[String(name || '').trim()];
@@ -756,113 +748,6 @@ var IronCore = (function () {
         return !!k && ((day && day.exercises) || []).some(function (ex) { return normalizeName(ex.name) === k; });
     }
 
-    // Historial real de Strong (11/10 – 03/12/2026), ya corregido por el panel v2
-    var STRONG_SEED = [{"f":"2026-10-11 12:03:55","n":"Entrenamiento de mediodía","b":"Recuerdo Pecho + Espalda","d":"1 h 21 min","x":[{"e":"Chest Press (Machine)","s":[["1",35.0,12],["2",45.0,12],["3",50.0,11]]},{"e":"Chest Fly (Band)","s":[["1",17.0,12],["2",23.0,12],["3",25.5,11]]},{"e":"Incline Bench Press (Dumbbell)","s":[["1",20.0,12],["2",25.0,12],["3",27.5,9]]},{"e":"Lat Pulldown (Machine)","s":[["1",50.0,12],["2",65.0,12],["3",75.0,9]]},{"e":"Lat Pulldown (Cable) - Agarre Prono / Abierto","s":[["1",55.0,12],["2",60.0,11],["3",65.0,9]]}]},{"f":"2026-10-12 12:02:35","n":"Entrenamiento de mediodía","b":"Pierna","d":"1 h 1 min","x":[{"e":"Hip Abductor (Machine)","s":[["1",57.0,12],["2",63.0,12],["3",70.0,11]]},{"e":"Hip Adductor (Machine)","s":[["1",50.0,12],["2",57.0,10],["3",63.0,5]]},{"e":"Leg Press","s":[["1",90.0,12],["2",130.0,12],["3",160.0,10],["4",170.0,8]]},{"e":"Leg Extension (Machine)","s":[["1",45.0,12],["2",52.0,12],["3",59.0,11]]},{"e":"Seated Leg Curl (Machine)","s":[["1",34.3,12],["2",39.0,12],["3",45.0,10]]},{"e":"Calf Press on Seated Leg Press","s":[["1",86.0,15],["2",93.0,13],["3",100.0,12]]},{"e":"Seated Leg Press (Machine)","s":[["1",45.0,12],["2",50.0,12],["3",54.0,12]]}]},{"f":"2026-10-13 10:46:44","n":"Entrenamiento por la mañana","b":"Pecho","d":"59 min","x":[{"e":"Incline Bench Press (Barbell)","s":[["1",40.0,12],["2",50.0,10],["3",50.0,10]]},{"e":"Chest Press (Machine)","s":[["1",40.0,12],["2",45.0,11],["3",50.0,11]]},{"e":"Chest Fly (Band)","s":[["1",17.0,12],["2",23.0,12],["3",29.0,8]]}]},{"f":"2026-10-14 12:16:02","n":"Entrenamiento de mediodía","b":"Espalda","d":"51 min","x":[{"e":"Lat Pulldown (Cable) - Agarre Neutro","s":[["1",60.0,12,"Agarré neutro"],["2",70.0,10],["3",75.0,7]]},{"e":"Pullover Cable","s":[["1",40.0,12],["2",45.0,12],["3",50.0,11]]},{"e":"Seated Row (Machine)","s":[["1",52.0,12],["2",59.0,12],["3",66.0,9]]},{"e":"Seated Row (Cable)","s":[["1",60.0,12],["2",65.0,12],["3",70.0,8]]},{"e":"Bent Over One Arm Row (Dumbbell)","s":[["1",26.0,11],["2",29.0,12],["3",30.0,10]]},{"e":"Lat Pulldown (Cable) - Agarre Prono / Abierto","s":[["1",55.0,12],["2",60.0,12],["3",65.0,9]]}]},{"f":"2026-10-15 09:59:10","n":"Entrenamiento por la mañana","b":"Bíceps Tríceps","d":"2 h 5 min","x":[{"e":"Triceps Extension","s":[["1",17.0,12],["2",17.0,12],["3",19.5,12]]},{"e":"Triceps Pushdown (Cable - Straight Bar)","s":[["1",45.0,12],["2",50.0,12],["3",55.0,12]]},{"e":"Triceps Extension (Cable)","s":[["1",35.0,15],["2",40.0,12],["3",45.0,11]]},{"e":"Triceps Dip","s":[["1",73.0,12],["2",73.0,20],["3",73.0,20]]},{"e":"Bicep Curl (Dumbbell)","s":[["1",10.0,12],["2",12.5,10],["3",15.8,8]]},{"e":"Preacher Curl (Machine)","s":[["1",45.0,11],["2",50.0,10],["3",54.0,9]]}]},{"f":"2026-10-21 16:35:33","n":"Espalda","b":"Espalda","d":"55 min","x":[{"e":"Lat Pulldown (Cable) - Agarre Prono / Abierto","s":[["1",60.0,12,"Agarré prono"],["2",70.0,11],["3",75.0,8]]},{"e":"Pullover Cable","s":[["1",45.0,12],["2",50.0,11],["3",55.0,10]]},{"e":"Seated Row (Machine)","s":[["1",54.3,12],["2",61.3,12],["3",68.3,10]]},{"e":"Seated Row (Cable)","s":[["1",60.0,12],["2",65.0,12],["3",70.0,9]]},{"e":"Bent Over One Arm Row (Dumbbell)","s":[["1",29.0,12],["2",32.5,9],["3",32.5,9]]},{"e":"Lat Pulldown (Cable) - Agarre Neutro","s":[["1",55.0,12],["2",60.0,12],["3",65.0,8]]}]},{"f":"2026-10-22 10:42:26","n":"Bíceps Trices","b":"Bíceps Tríceps","d":"1 h 36 min","x":[{"e":"Triceps Pushdown (Cable - Straight Bar)","s":[["1",45.0,12],["2",55.0,12],["3",60.0,12]]},{"e":"Triceps Extension (Cable)","s":[["1",45.0,12],["2",50.0,9],["3",50.0,10]]},{"e":"Cable Kickback","s":[["1",15.0,10],["2",15.0,12],["3",17.5,8]]},{"e":"Triceps Dip","s":[["1",73.0,20],["2",73.0,20],["3",73.0,18]]},{"e":"Bicep Curl (Dumbbell)","s":[["1",10.0,12],["2",12.5,12],["3",15.8,10]]},{"e":"Preacher Curl (Machine)","s":[["1",30.0,21,"7s"],["2",35.0,21],["3",37.5,21],["1",50.0,10],["2",54.0,8],["3",54.0,8]]}]},{"f":"2026-10-22 16:07:37","n":"Entrenamiento por la tarde","b":"Pierna","d":"35 min","x":[{"e":"Leg Extension (Machine)","s":[["1",39.0,12],["2",52.0,12],["3",59.0,12],["4",66.0,8]]},{"e":"Seated Leg Curl (Machine)","s":[["1",39.0,12],["2",45.0,11],["3",52.0,7]]},{"e":"Seated Leg Press (Machine)","s":[["1",45.0,12],["2",54.0,12],["3",59.0,12]]},{"e":"Hip Adductor (Machine)","s":[["1",57.0,12],["2",70.0,8],["3",77.0,9]]},{"e":"Hip Abductor (Machine)","s":[["1",57.0,12],["2",63.0,8],["3",63.0,5]]}]},{"f":"2026-10-23 16:02:16","n":"Entrenamiento por la tarde","b":"Hombro","d":"1 h 7 min","x":[{"e":"Shoulder Press (Machine)","s":[["1",41.0,12,"Agarré prono"],["2",45.0,12],["3",50.0,12]]},{"e":"Front Raise (Plate)","s":[["1",15.0,12],["2",15.0,13],["3",15.0,14]]},{"e":"Upright Row (Dumbbell)","s":[["1",25.0,12,"Con barra peso fijo"],["2",30.0,12],["3",30.0,13]]},{"e":"Overhead Press (Smith Machine)","s":[["1",31.3,12],["2",41.3,12],["3",51.3,9]]},{"e":"Lateral Raise (Dumbbell)","s":[["1",10.0,12],["2",11.3,12],["3",11.3,12]]},{"e":"Reverse Fly (Dumbbell)","s":[["1",7.5,12],["2",9.0,12],["3",11.3,12]]},{"e":"Shrug (Dumbbell)","s":[["1",27.5,12],["2",30.0,13],["3",32.5,11]]},{"e":"Arnold Press (Dumbbell)","s":[["1",15.0,12],["2",17.5,12],["3",20.0,11]]}]},{"f":"2026-10-24 16:47:25","n":"Pierna","b":"Pierna","d":"50 min","x":[{"e":"Leg Press","s":[["1",90.0,13],["2",140.0,12],["3",155.0,12],["4",170.0,9]]},{"e":"Leg Extension (Machine)","s":[["1",52.0,12],["2",59.0,12],["3",66.0,10]]},{"e":"Lying Leg Curl (Machine)","s":[["1",55.0,12],["2",60.0,12],["3",70.0,8]]},{"e":"Hip Abductor (Machine)","s":[["1",57.0,12],["2",63.0,12],["3",70.0,11]]},{"e":"Hip Adductor (Machine)","s":[["1",50.0,12],["2",57.0,10],["3",63.0,5]]},{"e":"Calf Press on Seated Leg Press","s":[["1",86.0,15],["2",93.0,13],["3",100.0,12]]},{"e":"Seated Leg Press (Machine)","s":[["1",45.0,12],["2",50.0,12],["3",54.0,12]]}]},{"f":"2026-10-26 10:03:26","n":"Bíceps Trices","b":"Bíceps Tríceps","d":"1 h 13 min","x":[{"e":"Tríceps Pushdown Cuerda","s":[["1",35.0,12],["2",40.0,12],["3",45.0,10],["4",45.0,10]]},{"e":"Triceps Extension (Cable)","s":[["1",45.0,12],["2",50.0,11],["3",50.0,10]]},{"e":"Cable Kickback","s":[["1",15.0,11],["2",17.5,10],["3",16.5,12]]},{"e":"Triceps Dip","s":[["1",73.0,20],["2",73.0,20],["3",73.0,20]]},{"e":"Bicep Curl (Cable)","s":[["1",30.0,21,"7s"],["2",35.0,21],["3",40.0,21]]},{"e":"Bicep Curl (Dumbbell)","s":[["1",11.3,12],["2",12.5,11],["3",15.8,8]]},{"e":"Preacher Curl (Machine)","s":[["1",50.0,11],["2",54.0,9],["3",54.0,9]]}]},{"f":"2026-10-27 10:50:32","n":"Pecho","b":"Pecho","d":"38 min","x":[{"e":"Bench Press (Barbell)","s":[["1",60.0,12],["2",70.0,10],["3",80.0,7]]},{"e":"Cable Crossover","s":[["1",17.0,12],["2",23.0,12],["3",29.0,8]]},{"e":"Incline Bench Press (Smith Machine)","s":[["1",30.0,12],["2",50.0,12],["3",60.0,6]]},{"e":"Chest Press (Machine)","s":[["1",45.0,12],["2",50.0,11],["3",55.0,9]]}]},{"f":"2026-10-29 10:14:06","n":"Espalda","b":"Espalda","d":"1 h 5 min","x":[{"e":"Lat Pulldown (Cable) - Agarre Prono / Abierto","s":[["1",60.0,12,"Agarré prono"],["2",70.0,11],["3",75.0,8]]},{"e":"Pullover Cable","s":[["1",45.0,12],["2",50.0,12],["3",55.0,9]]},{"e":"Seated Row (Machine)","s":[["1",54.3,13],["2",61.3,12],["3",68.3,11]]},{"e":"Seated Row (Cable)","s":[["1",65.0,12],["2",70.0,12],["3",75.0,11]]},{"e":"Bent Over One Arm Row (Dumbbell)","s":[["1",25.0,12],["2",27.5,12],["3",29.5,12]]},{"e":"Lat Pulldown (Cable) - Agarre Neutro","s":[["1",60.0,12],["2",65.0,10],["3",65.0,10]]}]},{"f":"2026-10-31 10:59:14","n":"Entrenamiento por la mañana","b":"Pierna","d":"45 min","x":[{"e":"Leg Press","s":[["1",90.0,12],["2",130.0,12],["3",150.0,12],["4",170.0,11]]},{"e":"Hack Squat","s":[["1",10.0,12],["2",20.0,12],["3",25.0,10],["4",25.0,12]]},{"e":"Hip Thrust (Barbell)","s":[["1",55.0,12],["2",70.0,12],["3",85.0,11]]},{"e":"Leg Extension (Machine)","s":[["1",52.0,11],["2",59.0,12],["3",66.0,9],["4",66.0,10]]}]},{"f":"2026-11-01 10:58:31","n":"Hombro","b":"Hombro","d":"1 h 3 min","x":[{"e":"Shoulder Press (Machine)","s":[["1",45.0,12,"Agarré prono"],["2",50.0,12],["3",54.0,12]]},{"e":"Front Raise (Plate)","s":[["1",15.0,14],["2",15.0,15],["3",20.0,10]]},{"e":"Upright Row (Dumbbell)","s":[["1",30.0,12,"Con barra peso fijo"],["2",35.0,12],["3",30.0,12]]},{"e":"Lateral Raise (Dumbbell)","s":[["1",10.0,12],["2",12.5,12],["3",12.5,12]]},{"e":"Overhead Press (Smith Machine)","s":[["1",41.3,12],["2",51.3,9],["3",51.3,9]]},{"e":"Reverse Fly (Dumbbell)","s":[["1",9.0,12],["2",10.0,12],["3",12.5,11]]},{"e":"Shrug (Dumbbell)","s":[["1",30.0,12],["2",32.5,13],["3",35.0,12]]}]},{"f":"2026-11-02 11:52:55","n":"Recuerdo","b":"Recuerdo Pecho + Espalda","d":"54 min","x":[{"e":"Bench Press (Barbell)","s":[["1",50.0,18],["2",60.0,12],["3",70.0,10],["4",70.0,11]]},{"e":"Chest Fly (Band)","s":[["1",17.0,15],["2",23.0,14],["3",25.5,12],["4",25.5,12]]},{"e":"Incline Bench Press (Dumbbell)","s":[["1",20.0,12],["2",24.0,12],["3",27.0,9],["4",27.0,6]]},{"e":"Seated Row (Cable)","s":[["1",70.0,12],["2",75.0,12],["3",80.0,11],["4",85.0,7]]},{"e":"Seated Row (Machine)","s":[["1",59.0,12],["2",66.0,11],["3",68.3,11],["4",73.0,10]]}]},{"f":"2026-11-06 16:14:49","n":"Espalda","b":"Espalda","d":"1 h 6 min","x":[{"e":"Lat Pulldown (Cable) - Agarre Prono / Abierto","s":[["1",60.0,12],["2",65.0,12],["3",70.0,9],["4",75.0,10]]},{"e":"Pullover Cable","s":[["1",45.0,12],["2",50.0,12],["3",55.0,9]]},{"e":"Seated Row (Machine)","s":[["1",59.0,12],["2",66.0,12],["3",73.0,9]]},{"e":"Seated Row (Cable)","s":[["1",70.0,12],["2",80.0,10],["3",80.0,10]]},{"e":"Bent Over One Arm Row (Dumbbell)","s":[["1",27.0,12],["2",29.5,12],["3",32.5,10]]},{"e":"Back Extension (Machine)","s":[["1",66.0,12],["2",73.0,12],["3",79.0,12]]},{"e":"Lat Pulldown (Cable) - Agarre Neutro","s":[["1",60.0,11],["2",60.0,12],["3",60.0,11]]}]},{"f":"2026-11-07 11:25:25","n":"Bíceps Tríceps","b":"Bíceps Tríceps","d":"1 h 13 min","x":[{"e":"Triceps Pushdown (Cable - Straight Bar)","s":[["1",50.0,12],["2",60.0,12],["3",65.0,11]]},{"e":"Triceps Extension (Cable)","s":[["1",45.0,12],["2",50.0,9],["3",50.0,12]]},{"e":"Cable Kickback","s":[["1",15.0,12],["2",17.5,9],["3",17.5,9]]},{"e":"Triceps Dip","s":[["1",73.0,20],["2",78.0,15],["3",83.0,12]]},{"e":"Preacher Curl (Machine)","s":[["1",50.0,12],["2",54.0,12],["3",59.0,9]]},{"e":"Bicep Curl (Cable)","s":[["1",30.0,21],["2",35.0,21],["3",40.0,21]]},{"e":"Bicep Curl (Dumbbell)","s":[["1",11.3,12],["2",12.5,11],["3",15.8,9]]},{"e":"Hammer Curl (Dumbbell)","s":[["1",7.5,12],["2",11.5,10],["3",10.0,12]]},{"e":"Preacher Curl (Dumbbell)","s":[["1",7.5,10],["2",11.5,8],["3",10.0,8]]}]},{"f":"2026-11-08 12:15:31","n":"Entrenamiento de mediodía","b":"Pierna","d":"45 min","x":[{"e":"Leg Extension (Machine)","s":[["1",52.0,12],["2",59.0,12],["3",66.0,10],["4",73.0,7]]},{"e":"Lying Leg Curl (Machine)","s":[["1",55.0,12],["2",60.0,12],["3",65.0,9],["4",70.0,5]]},{"e":"Leg Press","s":[["1",100.0,12],["2",140.0,12],["3",160.0,10],["4",180.0,10]]},{"e":"Hip Abductor (Machine)","s":[["1",57.0,12],["2",63.0,12],["3",70.0,12],["4",77.0,8]]},{"e":"Hip Adductor (Machine)","s":[["1",50.0,12],["2",57.0,12],["3",63.0,5],["4",63.0,5]]}]},{"f":"2026-11-09 10:33:08","n":"Hombro","b":"Hombro","d":"57 min","x":[{"e":"Lateral Raise (Dumbbell)","s":[["1",10.0,12],["2",11.3,12],["3",12.5,11],["4",12.5,10]]},{"e":"Shoulder Press (Machine)","s":[["1",50.0,12],["2",54.0,12],["3",59.0,9],["4",61.3,10]]},{"e":"Upright Row (Dumbbell)","s":[["1",25.0,12],["2",30.0,12],["3",35.0,12]]},{"e":"Front Raise (Plate)","s":[["1",15.0,12],["2",20.0,12],["3",20.0,12]]},{"e":"Overhead Press (Smith Machine)","s":[["1",41.3,12],["2",51.3,12],["3",61.3,5]]},{"e":"Reverse Fly (Dumbbell)","s":[["1",9.0,12],["2",11.3,12],["3",12.5,10]]}]},{"f":"2026-11-13 10:15:08","n":"Espalda","b":"Espalda","d":"1 h 3 min","x":[{"e":"Lat Pulldown (Cable) - Agarre Prono / Abierto","s":[["1",60.0,12],["2",65.0,12],["3",70.0,9]]},{"e":"Pullover Cable","s":[["1",45.0,12],["2",45.0,12],["3",50.0,9]]},{"e":"Seated Row (Machine)","s":[["1",62.4,12],["2",66.0,12],["3",73.0,9]]},{"e":"Seated Row (Cable)","s":[["1",70.0,11],["2",75.0,12],["3",80.0,10]]},{"e":"Bent Over One Arm Row (Dumbbell)","s":[["1",27.0,12],["2",29.5,12],["3",32.5,12]]},{"e":"Lat Pulldown (Cable) - Agarre Neutro","s":[["1",60.0,12,"Neutro"],["2",60.0,12],["3",60.0,12]]}]},{"f":"2026-11-16 16:41:03","n":"Hombro","b":"Hombro","d":"57 min","x":[{"e":"Shoulder Press (Machine)","s":[["1",50.0,12],["2",54.0,12],["3",59.0,10],["4",64.0,9]]},{"e":"Lateral Raise (Dumbbell)","s":[["1",11.3,12],["2",12.5,12],["3",12.5,12],["4",15.6,8]]},{"e":"Upright Row (Dumbbell)","s":[["1",30.0,12],["2",35.0,12],["3",40.0,8]]},{"e":"Front Raise (Plate)","s":[["1",20.0,12],["2",20.0,12],["3",20.0,12]]},{"e":"Overhead Press (Smith Machine)","s":[["1",41.3,12],["2",51.3,12],["3",56.3,7]]},{"e":"Reverse Fly (Dumbbell)","s":[["1",11.3,12],["2",11.3,12],["3",11.3,15]]}]},{"f":"2026-11-22 10:51:45","n":"Espalda","b":"Espalda","d":"1 h 3 min","x":[{"e":"Lat Pulldown (Cable) - Agarre Neutro","s":[["1",50.0,20,"Neutro"],["2",60.0,12],["3",70.0,11],["4",75.0,8]]},{"e":"Pullover Cable","s":[["1",45.0,12],["2",50.0,10],["3",52.5,9]]},{"e":"Seated Row (Machine)","s":[["1",66.0,11],["2",73.0,10],["3",75.3,8],["4",52.0,11]]},{"e":"Seated Row (Cable)","s":[["1",70.0,12],["2",80.0,10],["3",85.0,8],["4",55.0,12]]},{"e":"Bent Over One Arm Row (Dumbbell)","s":[["1",29.5,12],["2",32.5,11],["3",34.0,9]]},{"e":"Lat Pulldown (Cable) - Agarre Prono / Abierto","s":[["1",60.0,12,"Agarré normal abierto"],["2",60.0,12],["3",60.0,12]]}]},{"f":"2026-11-23 10:32:03","n":"Bíceps Trices","b":"Bíceps Tríceps","d":"59 min","x":[{"e":"Triceps Pushdown (Cable - Straight Bar)","s":[["1",45.0,12],["2",50.0,15],["3",55.0,12],["4",60.0,12]]},{"e":"Triceps Extension (Cable)","s":[["1",45.0,12],["2",52.5,11],["3",55.0,6],["4",40.0,11]]},{"e":"Cable Kickback","s":[["1",15.0,11],["2",17.5,10],["3",17.5,9]]},{"e":"Triceps Dip","s":[["1",73.0,20],["2",73.0,21],["3",73.0,20]]},{"e":"Bicep Curl (Dumbbell)","s":[["1",12.5,10],["2",15.8,10],["3",15.8,8]]},{"e":"Bicep Curl (Cable)","s":[["1",35.0,21,"7s"],["2",42.5,21],["3",45.0,21]]},{"e":"Preacher Curl (Machine)","s":[["1",50.0,12]]}]},{"f":"2026-11-24 10:13:16","n":"Pierna","b":"Pierna","d":"53 min","x":[{"e":"Leg Extension (Machine)","s":[["1",59.0,12],["2",66.0,12],["3",73.0,9]]},{"e":"Leg Press","s":[["1",130.0,12],["2",150.0,12],["3",170.0,8],["4",180.0,6],["5",90.0,12]]},{"e":"Lying Leg Curl (Machine)","s":[["1",60.0,12],["2",65.0,10],["3",70.0,6],["4",50.0,12]]},{"e":"Hip Adductor (Machine)","s":[["1",50.0,12],["2",57.0,8],["3",57.0,11]]},{"e":"Hip Abductor (Machine)","s":[["1",59.0,12],["2",63.0,12],["3",70.0,12]]},{"e":"Calf Press on Seated Leg Press","s":[["1",93.0,14],["2",107.0,13],["3",113.0,12]]}]},{"f":"2026-11-25 10:56:42","n":"Hombro","b":"Hombro","d":"30 min","x":[{"e":"Shoulder Press (Machine)","s":[["1",50.0,12],["2",54.0,11],["3",59.0,9]]},{"e":"Lateral Raise (Dumbbell)","s":[["1",11.3,13],["2",11.3,13],["3",12.5,12],["4",12.5,10]]}]},{"f":"2026-11-26 10:27:35","n":"Recuerdo","b":"Recuerdo Pecho + Espalda","d":"1 h 6 min","x":[{"e":"Seated Row (Cable)","s":[["1",70.0,12],["2",75.0,12],["3",80.0,12]]},{"e":"Seated Row (Machine)","s":[["1",59.0,12],["2",66.0,12],["3",73.0,10]]},{"e":"Lat Pulldown (Cable) - Agarre Prono / Abierto","s":[["1",60.0,12],["2",65.0,9],["3",65.0,10]]},{"e":"Chest Press (Machine)","s":[["1",45.0,12],["2",50.0,12],["3",55.0,8]]},{"e":"Chest Fly (Band)","s":[["1",15.0,15],["2",20.0,12],["3",22.5,12]]},{"e":"Incline Bench Press (Barbell)","s":[["1",40.0,12],["2",50.0,13],["3",60.0,6]]}]},{"f":"2026-11-30 11:09:38","n":"Pecho","b":"Pecho","d":"1 h 23 min","x":[{"e":"Chest Press (Machine)","s":[["1",45.0,12],["2",50.0,11],["3",55.0,9]]},{"e":"Chest Fly (Band)","s":[["1",15.0,12],["2",20.0,12],["3",25.0,9],["1",15.0,15,"Polea baja"],["2",17.0,15],["3",23.0,7]]},{"e":"Incline Bench Press (Dumbbell)","s":[["1",20.0,15],["2",25.0,12],["3",27.0,12]]},{"e":"Push Up","s":[["1",0.0,20],["2",0.0,20],["3",0.0,20]]},{"e":"Crunch (Machine)","s":[["1",81.0,25],["2",86.0,25],["3",86.0,24]]},{"e":"Knee Raise (Captain's Chair)","s":[["1",0.0,20],["2",0.0,20],["3",0.0,20]]},{"e":"Bench Press (Smith Machine)","s":[["1",51.0,12],["2",61.0,12],["3",71.0,6]]}]},{"f":"2026-12-01 11:26:57","n":"Espalda","b":"Espalda","d":"1 h 11 min","x":[{"e":"Lat Pulldown (Cable) - Agarre Neutro","s":[["1",60.0,12,"Neutro"],["2",65.0,12],["3",70.0,10],["4",75.0,8]]},{"e":"Pullover Cable","s":[["1",45.0,12],["2",50.0,10],["3",50.0,11]]},{"e":"Seated Row Especial","s":[["1",60.0,12],["2",65.0,11],["3",65.0,12]]},{"e":"Back Extension (Machine)","s":[["1",66.0,12],["2",73.0,12],["3",79.0,9]]},{"e":"Seated Row (Machine)","s":[["1",52.0,12],["2",52.0,13],["3",59.0,12]]},{"e":"Bent Over One Arm Row (Dumbbell)","s":[["1",25.0,12],["2",27.0,12],["3",29.0,10]]}]},{"f":"2026-12-02 12:05:05","n":"Bíceps Trices","b":"Bíceps Tríceps","d":"1 h 5 min","x":[{"e":"Triceps Pushdown (Cable - Straight Bar)","s":[["1",45.0,12],["2",55.0,12],["3",60.0,12]]},{"e":"Triceps Extension (Cable)","s":[["1",40.0,14],["2",45.0,11],["3",50.0,9],["4",40.0,12]]},{"e":"Kick Back Dumbbel","s":[["1",7.5,12],["2",11.3,12],["3",11.3,12]]},{"e":"Triceps Dip","s":[["1",73.0,20],["2",73.0,20],["3",73.0,20]]},{"e":"Bicep Curl (Dumbbell)","s":[["1",12.5,12],["2",15.0,9],["3",15.8,9]]},{"e":"Preacher Curl (Machine)","s":[["1",50.0,12],["2",54.0,9],["3",59.0,7]]},{"e":"Bicep Curl (Cable)","s":[["1",40.0,21,"7s"],["2",45.0,20],["3",45.0,19]]}]},{"f":"2026-12-03 11:12:00","n":"Pierna","b":"Pierna","d":"","x":[{"e":"Leg Extension (Machine)","s":[["1",52,12],["2",59,12],["3",66,12],["4",73,8]]},{"e":"Leg Press","s":[["1",110,14],["2",160,12],["3",180,10],["4",190,7],["5",110,15]]},{"e":"Hip Adductor (Machine)","s":[["1",50,12],["2",57,12],["3",63,5],["4",57,8]]},{"e":"Hip Abductor (Machine)","s":[["1",63,12],["2",70,12],["3",77,12]]},{"e":"Seated Leg Curl (Machine)","s":[["1",39,12],["2",45,12],["3",52,7],["4",39,9]]},{"e":"Calf Press on Seated Leg Press","s":[["1",100,15],["2",113,12],["3",113,12]]},{"e":"Lying Leg Curl (Machine)","s":[["1",50,12],["2",55,11],["3",60,9]]}]}];
-
-    // Reglas del panel v2 (portadas tal cual de strong_dashboard_v2.html)
-    var RECLASS_MAP = {
-        '2026-10-11 12:03:55': 'Recuerdo Pecho + Espalda',
-        '2026-10-12 12:02:35': 'Pierna',
-        '2026-10-14 12:16:02': 'Espalda',
-        '2026-11-08 12:15:31': 'Pierna',
-        '2026-10-13 10:46:44': 'Pecho',
-        '2026-10-15 09:59:10': 'Bíceps Tríceps',
-        '2026-10-31 10:59:14': 'Pierna',
-        '2026-10-22 16:07:37': 'Pierna',
-        '2026-10-23 16:02:16': 'Hombro',
-        '2026-11-02 11:52:55': 'Recuerdo Pecho + Espalda',
-        '2026-11-26 10:27:35': 'Recuerdo Pecho + Espalda'
-    };
-
-    function applyV2SessionRules(sess) {
-        // Se compara al minuto: el texto compartido de Strong no trae segundos (siempre «:00»)
-        var minute = String(sess.f).slice(0, 16);
-        var reclass = null;
-        Object.keys(RECLASS_MAP).forEach(function (k) { if (k.slice(0, 16) === minute) reclass = RECLASS_MAP[k]; });
-        if (reclass) sess.b = reclass;
-        else if (sess.n === 'Bíceps Trices' || sess.n === 'Bíceps Tríceps') sess.b = 'Bíceps Tríceps';
-        else if (sess.n === 'Recuerdo') sess.b = 'Recuerdo Pecho + Espalda';
-
-        if (minute === '2026-10-24 16:47') sess.d = '50 min';
-
-        var swapDates = ['2026-10-12 12:02', '2026-10-22 16:07', '2026-10-24 16:47'];
-        var newExList = [];
-
-        // Jalones en polea: bloques de toda la sesión (el texto compartido trae un
-        // ejercicio por bloque), separados cada vez que la numeración vuelve a 1
-        var PULL = 'Lat Pulldown (Cable)';
-        var blocks = [];
-        sess.x.forEach(function (ex) {
-            if (ex.e !== PULL) return;
-            var curr = [];
-            ex.s.forEach(function (st) {
-                if (String(st[0]) === '1' && curr.length > 0) {
-                    blocks.push(curr);
-                    curr = [];
-                }
-                curr.push(st);
-            });
-            if (curr.length) blocks.push(curr);
-        });
-        var grips = blocks.map(function (b) {
-            var notes = b.map(function (st) { return (st[3] || '').toLowerCase(); }).join(' ');
-            if (notes.indexOf('neutro') >= 0) return 'Lat Pulldown (Cable) - Agarre Neutro';
-            if (notes.indexOf('prono') >= 0 || notes.indexOf('abierto') >= 0 || notes.indexOf('normal') >= 0) return 'Lat Pulldown (Cable) - Agarre Prono / Abierto';
-            return null;
-        });
-        var known = grips.slice();
-        grips.forEach(function (g, i) {
-            if (g) return;
-            if (known.length === 2 && known[1 - i]) {
-                grips[i] = known[1 - i].indexOf('Neutro') >= 0
-                    ? 'Lat Pulldown (Cable) - Agarre Prono / Abierto'
-                    : 'Lat Pulldown (Cable) - Agarre Neutro';
-            } else {
-                grips[i] = 'Lat Pulldown (Cable) - Agarre Prono / Abierto';
-            }
-        });
-        var nextBlock = 0;
-
-        sess.x.forEach(function (ex) {
-            var name = ex.e;
-            if (swapDates.indexOf(minute) >= 0) {
-                if (name === 'Hip Abductor (Machine)') name = 'Hip Adductor (Machine)';
-                else if (name === 'Hip Adductor (Machine)') name = 'Hip Abductor (Machine)';
-            }
-
-            if (name === 'Triceps Dip') {
-                var fixedSets = ex.s.map(function (st) {
-                    var w = Number(st[1]) || 0;
-                    if (minute === '2026-10-22 10:42' && String(st[0]) === '3') w = 73.0;
-                    else if (w === 0) w = 73.0;
-                    else if (w < 70) w = 73.0 + w;
-                    return st[3] ? [st[0], w, st[2], st[3]] : [st[0], w, st[2]];
-                });
-                newExList.push({ e: name, s: fixedSets });
-            } else if (name === PULL) {
-                // Sus bloques, en el mismo orden en que se separaron arriba
-                var count = 0;
-                ex.s.forEach(function (st, k) { if (k === 0 || String(st[0]) === '1') count++; });
-                for (var b = 0; b < count; b++, nextBlock++) {
-                    newExList.push({ e: grips[nextBlock], s: blocks[nextBlock] });
-                }
-            } else {
-                newExList.push({ e: name, s: ex.s });
-            }
-        });
-
-        sess.x = newExList;
-        return sess;
-    }
-
-    function parseStrongDuration(d) {
-        if (!d) return null;
-        var hm = String(d).match(/(\d+)\s*h/);
-        var mm = String(d).match(/(\d+)\s*m(?:in)?\b/);
-        if (!hm && !mm) return null;
-        return (hm ? parseInt(hm[1], 10) : 0) * 60 + (mm ? parseInt(mm[1], 10) : 0);
-    }
-
     var DAYS = [
         { id: 'd1', shortName: 'D1', title: 'Día 1: Pecho', focus: 'Pecho' },
         { id: 'd2', shortName: 'D2', title: 'Día 2: Pierna', focus: 'Pierna' },
@@ -879,31 +764,12 @@ var IronCore = (function () {
         return DAYS[0];
     }
 
-    function strongDayFor(sess) {
-        var label = ((sess.b || '') + ' ' + (sess.n || '')).toLowerCase();
-        if (label.indexOf('recuerdo') >= 0) return dayById('d6');
-        if (label.indexOf('bíceps') >= 0 || label.indexOf('biceps') >= 0) return dayById('d4');
-        if (label.indexOf('pecho') >= 0) return dayById('d1');
-        if (label.indexOf('pierna') >= 0) return dayById('d2');
-        if (label.indexOf('espalda') >= 0) return dayById('d3');
-        if (label.indexOf('hombro') >= 0) return dayById('d5');
-        // Sin pista en el nombre: grupo con más series
-        var count = {};
-        (sess.x || []).forEach(function (ex) {
-            var g = translateStrongName(ex.e).group;
-            count[g] = (count[g] || 0) + (ex.s ? ex.s.length : 0);
-        });
-        var best = null;
-        Object.keys(count).forEach(function (g) { if (best === null || count[g] > count[best]) best = g; });
-        return dayById(DAY_BY_GROUP[best] || 'd1');
-    }
-
     // ----- Mejora 15: aperturas en polea (normal, alta y baja) -----
     var FLY = 'Aperturas en polea';
     var FLY_OLD_NAMES = ['Aperturas con banda/polea', 'Cruces en polea'];
 
     // Las series con la nota «Polea baja» o «Polea alta» (y las que siguen) pasan a
-    // su variante, como un ejercicio aparte justo detrás. Ej.: Strong, 30/11/2026.
+    // su variante, como un ejercicio aparte justo detrás. Ej.: 30/11/2026.
     function splitFlyVariants(exercises) {
         var out = [];
         (exercises || []).forEach(function (ex) {
@@ -949,197 +815,7 @@ var IronCore = (function () {
         return { routine: routine, history: history };
     }
 
-    function convertStrongSession(sess) {
-        var day = strongDayFor(sess);
-        var iso = String(sess.f).replace(' ', 'T');
-        var totalSets = 0;
-        var totalVolume = 0;
-        var exercises = (sess.x || []).map(function (ex) {
-            var t = translateStrongName(ex.e);
-            var sets = ex.s.map(function (st) {
-                var w = Number(st[1]) || 0;
-                var r = Number(st[2]) || 0;
-                totalSets++;
-                totalVolume += w * r;
-                var set = { weight: w, reps: r };
-                if (st[3]) set.note = st[3];
-                return set;
-            });
-            return { name: t.name, group: t.group, sets: sets };
-        });
-        exercises = splitFlyVariants(exercises);
-        fixJalones([{ id: 'strong_' + iso, exercises: exercises }], null);
-        return {
-            id: 'strong_' + iso,
-            date: new Date(iso).toISOString(),
-            dayTitle: day.title,
-            focus: day.focus,
-            durationMins: parseStrongDuration(sess.d),
-            totalSets: totalSets,
-            totalVolume: Math.round(totalVolume),
-            source: 'strong',
-            exercises: exercises
-        };
-    }
-
-    var MONTHS = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8,
-        septiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
-    var DATE_RE = /(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre) de (\d{4}), (\d{1,2}):(\d{2})/i;
-    var SET_RE = /^Serie\s*(\d+)\s*:\s*(?:\+?([\d.,]+)\s*kg\s*[×x]\s*(\d+)|(\d+)\s*rep\.?)/i;
-
     function pad2(n) { return (n < 10 ? '0' : '') + n; }
-
-    // Texto que Strong genera al compartir un entreno
-    function parseStrongShareText(text) {
-        var lines = String(text || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-        if (lines.length < 2) return null;
-        var title = lines[0];
-        var f = null;
-        var dateIdx = -1;
-        for (var i = 1; i < Math.min(lines.length, 3); i++) {
-            var m = lines[i].match(DATE_RE);
-            if (m) {
-                f = m[3] + '-' + pad2(MONTHS[m[2].toLowerCase()]) + '-' + pad2(parseInt(m[1], 10)) +
-                    ' ' + pad2(parseInt(m[4], 10)) + ':' + m[5] + ':00';
-                dateIdx = i;
-                break;
-            }
-        }
-        if (!f) return null;
-
-        var exs = [];
-        var curr = null;
-        var skipped = 0;
-        lines.slice(dateIdx + 1).forEach(function (line) {
-            if (/^https?:/i.test(line)) return;
-            var ms = line.match(SET_RE);
-            if (ms) {
-                if (!curr) { curr = { e: 'Ejercicio', s: [] }; exs.push(curr); }
-                var w = ms[2] !== undefined ? (parseFloat(ms[2].replace(',', '.')) || 0) : 0;
-                var r = ms[3] !== undefined ? parseInt(ms[3], 10) : parseInt(ms[4], 10);
-                curr.s.push([ms[1], w, r || 0]);
-                return;
-            }
-            // Serie con un formato que no sabemos leer: se salta (nunca se convierte en ejercicio)
-            if (/^Serie\b/i.test(line)) { skipped++; return; }
-            var mn = line.match(/^Notas?\s*:\s*(.*)$/i);
-            if (mn) {
-                if (curr && curr.s.length && mn[1]) curr.s[0][3] = mn[1].trim();
-                return;
-            }
-            curr = { e: line, s: [] };
-            exs.push(curr);
-        });
-        var valid = exs.filter(function (e) { return e.s.length > 0; });
-        if (!valid.length) return null;
-        var sess = applyV2SessionRules({ f: f, n: title, b: title, d: '', x: valid });
-        sess.skippedLines = skipped;
-        return sess;
-    }
-
-    // Separa varios entrenos pegados juntos: cada uno empieza en la línea anterior a su fecha
-    function splitStrongShareText(text) {
-        var lines = String(text || '').split(/\r?\n/);
-        var starts = [];
-        for (var i = 1; i < lines.length; i++) {
-            if (DATE_RE.test(lines[i])) {
-                var t = i - 1;
-                while (t > 0 && !lines[t].trim()) t--;
-                starts.push(t);
-            }
-        }
-        if (!starts.length) return [String(text || '')];
-        return starts.map(function (s, k) {
-            var end = k + 1 < starts.length ? starts[k + 1] : lines.length;
-            return lines.slice(s, end).join('\n');
-        });
-    }
-
-    function parseCSVLine(line, sep) {
-        var res = [];
-        var cur = '';
-        var inQ = false;
-        for (var i = 0; i < line.length; i++) {
-            var ch = line[i];
-            if (ch === '"') {
-                // "" dentro de un campo entre comillas es una comilla literal (R15)
-                if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
-                else inQ = !inQ;
-            }
-            else if (ch === sep && !inQ) { res.push(cur); cur = ''; }
-            else cur += ch;
-        }
-        res.push(cur);
-        return res.map(function (v) { return v.trim(); });
-    }
-
-    // Parte el CSV en filas sin cortar los saltos de línea que van dentro de
-    // comillas (una nota de Strong con varias líneas, por ejemplo)
-    function splitCSVRecords(text) {
-        var out = [];
-        var cur = '';
-        var inQ = false;
-        for (var i = 0; i < text.length; i++) {
-            var ch = text[i];
-            if (ch === '"') inQ = !inQ; // "" cambia dos veces: se queda igual
-            if (!inQ && (ch === '\n' || ch === '\r')) {
-                if (ch === '\r' && text[i + 1] === '\n') i++;
-                out.push(cur);
-                cur = '';
-                continue;
-            }
-            cur += ch;
-        }
-        out.push(cur);
-        return out;
-    }
-
-    // Exportación CSV completa de Strong (Ajustes → Exportar datos)
-    function parseStrongCSV(text) {
-        var lines = splitCSVRecords(String(text || '').replace(/^﻿/, '')).filter(function (l) { return l.trim(); });
-        if (lines.length < 2) return [];
-        var sep = lines[0].indexOf(';') >= 0 ? ';' : ',';
-        var headers = parseCSVLine(lines[0], sep);
-        function idx(fn) { for (var k = 0; k < headers.length; k++) if (fn(headers[k].toLowerCase(), headers[k])) return k; return -1; }
-        var idxF = idx(function (h) { return h.indexOf('fecha') >= 0; });
-        var idxN = idx(function (h) { return h.indexOf('nombre de entrenamiento') >= 0; });
-        var idxD = idx(function (h) { return h.indexOf('duraci') >= 0; });
-        var idxE = idx(function (h) { return h.indexOf('ejercicio') >= 0; });
-        var idxS = idx(function (h) { return h.indexOf('orden') >= 0; });
-        var idxW = idx(function (h) { return h.indexOf('peso') >= 0; });
-        var idxR = idx(function (h) { return h.indexOf('rep') >= 0; });
-        var idxNt = idx(function (h, raw) { return raw === 'Notas'; });
-
-        var grouped = {};
-        var order = [];
-        var badDates = 0;
-        for (var i = 1; i < lines.length; i++) {
-            var cols = parseCSVLine(lines[i], sep);
-            var ord = cols[idxS] || '';
-            if (ord.toLowerCase().indexOf('temporizador') >= 0) continue;
-            var f = cols[idxF];
-            if (!f) continue;
-            // Solo fechas de Strong (AAAA-MM-DD HH:MM): otra forma (3/12/2026) se leería mal
-            if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(f)) { badDates++; continue; }
-            if (!grouped[f]) {
-                grouped[f] = { f: f, n: cols[idxN] || 'Entrenamiento', b: cols[idxN] || 'Entrenamiento', d: cols[idxD] || '', x: [] };
-                order.push(f);
-            }
-            var exName = cols[idxE] || 'Ejercicio';
-            var exObj = grouped[f].x[grouped[f].x.length - 1];
-            if (!exObj || exObj.e !== exName) {
-                exObj = { e: exName, s: [] };
-                grouped[f].x.push(exObj);
-            }
-            var w = parseFloat((cols[idxW] || '0').replace(',', '.')) || 0;
-            var r = parseInt(cols[idxR] || '0', 10) || 0;
-            var nt = idxNt >= 0 ? (cols[idxNt] || '').trim() : '';
-            exObj.s.push(nt ? [ord, w, r, nt] : [ord, w, r]);
-        }
-        var sessions = order.map(function (f) { return applyV2SessionRules(grouped[f]); });
-        sessions.badDates = badDates;
-        return sessions;
-    }
 
     // Rutina real (diseño §4): [nombre, nº de series]
     var ROUTINE_SPEC = [
@@ -1293,57 +969,6 @@ var IronCore = (function () {
         return target;
     }
 
-    // Un mismo entreno de Strong se reconoce por fecha y hora al minuto: el texto compartido
-    // no trae segundos y el CSV sí (strong_YYYY-MM-DDTHH:MM)
-    function minuteKey(id) {
-        return String(id).indexOf('strong_') === 0 ? String(id).slice(0, 23) : null;
-    }
-
-    function mergeStrongRecords(history, records) {
-        var out = history.slice();
-        var added = 0;
-        var updated = 0;
-        var unknown = [];
-        records.forEach(function (rec) {
-            var found = -1;
-            var key = minuteKey(rec.id);
-            for (var i = 0; i < out.length; i++) {
-                if (out[i].id === rec.id || (key && minuteKey(out[i].id) === key)) { found = i; break; }
-            }
-            if (found >= 0) {
-                var prev = out[found];
-                var merged = {};
-                Object.keys(rec).forEach(function (k) { merged[k] = rec[k]; });
-                merged.id = prev.id;
-                merged.date = prev.date;
-                if (merged.durationMins == null && prev.durationMins != null) merged.durationMins = prev.durationMins;
-                out[found] = merged;
-                updated++;
-            } else { out.push(rec); added++; }
-            rec.exercises.forEach(function (ex) {
-                if (ex.group === 'Otro' && unknown.indexOf(ex.name) < 0) unknown.push(ex.name);
-            });
-        });
-        out.sort(byDateDesc);
-        return { history: out, added: added, updated: updated, unknownNames: unknown };
-    }
-
-    // Añade las sesiones originales de Strong que falten. Nunca sustituye una que ya
-    // esté: puede ser una versión más completa reimportada después (CSV con duración).
-    // deletedIds: sesiones de Strong que el usuario borró a propósito (no vuelven)
-    function withStrongSeed(history, deletedIds) {
-        var out = (history || []).slice();
-        var have = {};
-        out.forEach(function (r) { var k = minuteKey(r.id); if (k) have[k] = true; });
-        (deletedIds || []).forEach(function (id) { var k = minuteKey(id); if (k) have[k] = true; });
-        STRONG_SEED.forEach(function (sess) {
-            var rec = convertStrongSession(sess);
-            if (!have[minuteKey(rec.id)]) out.push(rec);
-        });
-        out.sort(byDateDesc);
-        return out;
-    }
-
     var DATA_VERSION = 6;
 
     // v3 (Mejora 8): el Día 7 pasa a ser un día libre. Se quitan los ejercicios que traía
@@ -1356,11 +981,11 @@ var IronCore = (function () {
         return routine;
     }
 
-    // Mejora 16: agarres de jalón corregidos por el usuario en sesiones de Strong.
+    // Mejora 16: agarres de jalón corregidos por el usuario en entrenos importados antiguos.
     // - 06/11/2026: no había notas y se adivinó al revés. El primero fue con agarre
     //   neutro y el último con prono/abierto.
     // - 11/10/2026: el «Jalón en máquina» (Lat Pulldown (Machine)) fue un jalón neutro.
-    // Se aplica al convertir la sesión de Strong y, una vez (v5), al historial guardado,
+    // Se aplica una vez (v5) al historial guardado y al restaurar copias antiguas,
     // con el nombre actual de cada jalón si el usuario lo cambió.
     var JALON_0611_ID = 'strong_2026-11-06T16:14';
     var JALON_1110_ID = 'strong_2026-10-11T12:03';
@@ -1464,7 +1089,7 @@ var IronCore = (function () {
         }
         var staleDays = routine.filter(function (d) { return d !== best && dayStamps(d).length > 0; }).map(dayAsWorkout);
         var settings = copyObj(saved.settings);
-        delete settings.deletedStrong;
+        delete settings.deletedStrong; // ajuste de datos antiguos
         return {
             templates: templates,
             current: best ? dayAsWorkout(best) : null,
@@ -1511,7 +1136,7 @@ var IronCore = (function () {
         if (version < 4) {
             // v4 (Mejora 15): «Cruces en polea» y «Aperturas con banda/polea» pasan a
             // «Aperturas en polea». Se guardan como cambios de nombre para que una copia
-            // antigua o una importación de Strong usen también el nombre nuevo.
+            // antigua use también el nombre nuevo.
             mergeFlyVariants(out.routine, out.history);
             var settings = {};
             Object.keys(out.settings || {}).forEach(function (k) { settings[k] = out.settings[k]; });
@@ -1703,7 +1328,7 @@ var IronCore = (function () {
         return h ? h + ' h ' + m + ' min' : m + ' min';
     }
 
-    // Formato de sesión del panel del PC (strong_dashboard_v2.html)
+    // Formato de sesión del panel del PC (ironlog_panel.html)
     function toPanelSessions(history) {
         return history.slice().sort(byDateAsc).map(function (r) {
             return {
@@ -1757,7 +1382,7 @@ var IronCore = (function () {
     }
 
     // Aplica los cambios de nombre guardados (antiguo → nuevo) a registros recién
-    // importados de Strong, para que no vuelva a aparecer el nombre antiguo.
+    // restaurados de una copia antigua, para que no vuelva a aparecer el nombre antiguo.
     function resolveRename(name, renames) {
         var seen = {};
         while (renames && Object.prototype.hasOwnProperty.call(renames, name) && !seen[name]) {
@@ -1927,26 +1552,16 @@ var IronCore = (function () {
         templateFromWorkout: templateFromWorkout,
         templateDiffers: templateDiffers,
         findTemplate: findTemplate,
-        mergeStrongRecords: mergeStrongRecords,
-        withStrongSeed: withStrongSeed,
         migrate: migrate,
         convertHistoryV6: convertHistoryV6,
         migrateToV6: migrateToV6,
         convertBackup: convertBackup,
         emptyFreeDay: emptyFreeDay,
         lastExerciseEntry: lastExerciseEntry,
-        parseStrongShareText: parseStrongShareText,
-        splitStrongShareText: splitStrongShareText,
-        parseStrongCSV: parseStrongCSV,
-        STRONG_SEED: STRONG_SEED,
         DAYS: DAYS,
-        applyV2SessionRules: applyV2SessionRules,
         splitFlyVariants: splitFlyVariants,
         mergeFlyVariants: mergeFlyVariants,
         fixJalones: fixJalones,
-        parseStrongDuration: parseStrongDuration,
-        strongDayFor: strongDayFor,
-        convertStrongSession: convertStrongSession,
         GROUPS: GROUPS,
         EXERCISE_CATALOG: EXERCISE_CATALOG,
         isCardio: isCardio,
@@ -1956,7 +1571,6 @@ var IronCore = (function () {
         searchExercises: searchExercises,
         similarExercise: similarExercise,
         dayHasExercise: dayHasExercise,
-        translateStrongName: translateStrongName,
         groupForExercise: groupForExercise
     };
 })();
