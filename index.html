@@ -520,10 +520,10 @@
 
             <!-- Zona de Peligro -->
             <div class="bg-zinc-900 border border-red-950/60 rounded-2xl p-4">
-                <h3 class="text-sm font-bold text-red-400 mb-1">Restablecer Rutina</h3>
-                <p class="text-xs text-zinc-400 mb-3">Restaura los 7 días originales de fábrica. El historial no se toca.</p>
-                <button onclick="confirmResetRoutine()" class="w-full py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold active:scale-95 transition">
-                    Restaurar rutina predeterminada (6+1 días)
+                <h3 class="text-sm font-bold text-red-400 mb-1">Plantillas de fábrica</h3>
+                <p class="text-xs text-zinc-400 mb-3">Vuelve a poner las 6 plantillas de fábrica. Las que has creado tú se quedan. El historial no se toca.</p>
+                <button onclick="confirmRestoreFactoryTemplates()" class="w-full py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold active:scale-95 transition">
+                    Restaurar plantillas de fábrica
                 </button>
             </div>
         </div>
@@ -2121,6 +2121,7 @@ ${inputs}
         }
 
         function closeSheet() {
+            templateDraft = null;
             const m = document.getElementById('sheet-modal');
             m.classList.add('hidden');
             m.classList.remove('flex');
@@ -2175,6 +2176,131 @@ ${inputs}
                     <button type="button" onclick="deleteTemplate('${escapeHtml(t.id)}')" class="w-full py-3 rounded-xl border border-red-500/40 text-red-400 font-semibold text-sm active:scale-95 transition">Borrar</button>
                 </div>
             `);
+        }
+
+        // ----- Editor de plantillas (crear, editar, cambiar nombre, borrar) -----
+        let templateDraft = null; // copia de la plantilla que se edita (null si no se edita ninguna)
+        let templateDraftIsNew = false;
+
+        function openTemplateEditor(id) {
+            const t = id && IronCore.findTemplate(appState.templates, id);
+            templateDraftIsNew = !t;
+            templateDraft = t ? JSON.parse(JSON.stringify(t)) : { id: 't_' + Date.now(), name: '', exercises: [] };
+            renderTemplateEditor();
+        }
+
+        // Lo escrito en las casillas pasa a la copia antes de redibujar
+        function syncTemplateDraft() {
+            if (!templateDraft) return;
+            const nameEl = document.getElementById('tpl-name');
+            if (nameEl) templateDraft.name = nameEl.value;
+            document.querySelectorAll('#sheet-body [data-tpl-notes]').forEach(el => {
+                const ex = templateDraft.exercises[Number(el.dataset.tplNotes)];
+                if (ex) ex.notes = el.value;
+            });
+        }
+
+        function renderTemplateEditor() {
+            const d = templateDraft;
+            const small = 'w-8 h-8 shrink-0 rounded-lg bg-zinc-800 text-zinc-200 text-sm font-bold active:scale-90 transition disabled:opacity-30';
+            const rows = d.exercises.map((ex, i) => `
+                <div class="bg-zinc-800/50 border border-zinc-800 rounded-xl p-2.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="flex-1 min-w-0 text-sm font-semibold text-white truncate">${escapeHtml(ex.name)}</span>
+                        <button type="button" onclick="moveTemplateExercise(${i}, -1)" class="${small}" ${i === 0 ? 'disabled' : ''} title="Subir">↑</button>
+                        <button type="button" onclick="moveTemplateExercise(${i}, 1)" class="${small}" ${i === d.exercises.length - 1 ? 'disabled' : ''} title="Bajar">↓</button>
+                        <button type="button" onclick="removeTemplateExercise(${i})" class="${small} text-red-400" title="Quitar">✕</button>
+                    </div>
+                    <div class="flex items-center gap-2 mt-2">
+                        <button type="button" onclick="changeTemplateSets(${i}, -1)" class="${small}" ${ex.sets <= 1 ? 'disabled' : ''}>−</button>
+                        <span class="text-xs font-bold text-zinc-200 w-16 text-center">${ex.sets} ${ex.sets === 1 ? 'serie' : 'series'}</span>
+                        <button type="button" onclick="changeTemplateSets(${i}, 1)" class="${small}" ${ex.sets >= 10 ? 'disabled' : ''}>+</button>
+                        <input type="text" data-tpl-notes="${i}" value="${escapeHtml(ex.notes || '')}" placeholder="Notas" class="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-white text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>`).join('');
+            openSheet(templateDraftIsNew ? 'Nueva plantilla' : 'Editar plantilla', `
+                <label class="block text-xs font-semibold text-zinc-400 mb-1" for="tpl-name">Nombre</label>
+                <input type="text" id="tpl-name" value="${escapeHtml(d.name)}" placeholder="Ej: Pecho y tríceps" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white text-base mb-4 focus:outline-none focus:border-emerald-500">
+                <div class="space-y-2 mb-3">${rows || '<p class="text-xs text-zinc-500 text-center py-3">Sin ejercicios todavía.</p>'}</div>
+                <button type="button" onclick="addExerciseToTemplate()" class="w-full py-2.5 rounded-xl border border-dashed border-zinc-700 text-emerald-400 text-sm font-bold active:scale-95 transition mb-5">+ Añadir ejercicio</button>
+                <div class="flex gap-3">
+                    <button type="button" onclick="closeSheet()" class="flex-1 py-3 rounded-xl bg-zinc-800 text-zinc-300 font-semibold text-sm active:scale-95 transition">Cancelar</button>
+                    <button type="button" onclick="saveTemplateDraft()" class="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm active:scale-95 transition">Guardar</button>
+                </div>
+            `);
+        }
+
+        function addExerciseToTemplate() {
+            syncTemplateDraft();
+            openAddExerciseModal();
+        }
+
+        function moveTemplateExercise(i, dir) {
+            syncTemplateDraft();
+            const ex = templateDraft.exercises;
+            const j = i + dir;
+            if (j < 0 || j >= ex.length) return;
+            [ex[i], ex[j]] = [ex[j], ex[i]];
+            renderTemplateEditor();
+        }
+
+        function removeTemplateExercise(i) {
+            syncTemplateDraft();
+            templateDraft.exercises.splice(i, 1);
+            renderTemplateEditor();
+        }
+
+        function changeTemplateSets(i, delta) {
+            syncTemplateDraft();
+            const ex = templateDraft.exercises[i];
+            ex.sets = Math.min(10, Math.max(1, ex.sets + delta));
+            renderTemplateEditor();
+        }
+
+        function saveTemplateDraft() {
+            syncTemplateDraft();
+            const name = templateDraft.name.trim();
+            if (!name) {
+                showToast('Ponle un nombre a la plantilla', 'error');
+                return;
+            }
+            templateDraft.name = name;
+            const idx = appState.templates.findIndex(t => t.id === templateDraft.id);
+            if (idx >= 0) appState.templates[idx] = templateDraft;
+            else appState.templates.push(templateDraft);
+            if (!saveTemplates()) return;
+            closeSheet();
+            renderStartScreen();
+            showToast('Plantilla guardada');
+        }
+
+        function renameTemplate(id) {
+            const t = IronCore.findTemplate(appState.templates, id);
+            if (!t) return;
+            const name = (window.prompt('Nombre de la plantilla', t.name) || '').trim();
+            if (!name || name === t.name) return;
+            t.name = name;
+            saveTemplates();
+            closeSheet();
+            renderStartScreen();
+            showToast('Nombre cambiado');
+        }
+
+        function deleteTemplate(id) {
+            const t = IronCore.findTemplate(appState.templates, id);
+            if (!t) return;
+            closeSheet();
+            showConfirmModal(
+                'Borrar plantilla',
+                `¿Borrar la plantilla «${t.name}»? Tu historial no cambia.`,
+                () => {
+                    appState.templates = appState.templates.filter(x => x.id !== id);
+                    saveTemplates();
+                    renderStartScreen();
+                    showToast('Plantilla borrada');
+                },
+                { okText: 'Borrar' }
+            );
         }
 
         // Pone en marcha un entreno nuevo: cronómetro desde 0 y a la pestaña Entrenar
@@ -2550,10 +2676,11 @@ ${inputs}
             hideExerciseSuggest();
         }
 
-        // Grupo por defecto al crear un ejercicio: el que más se repite en el entreno
+        // Grupo por defecto al crear un ejercicio: el que más se repite en el entreno o la plantilla
         function mainGroupOfWorkout() {
             const count = {};
-            ((appState.current && appState.current.exercises) || []).forEach(ex => {
+            const list = templateDraft || appState.current;
+            ((list && list.exercises) || []).forEach(ex => {
                 const g = ex.group || IronCore.groupForExercise(ex.name);
                 count[g] = (count[g] || 0) + 1;
             });
@@ -2652,7 +2779,7 @@ ${inputs}
                 showConfirmModal(
                     '¿Cambiar también en el historial?',
                     `«${oldName}» aparece en ${timesInHistory} entrenos. ` +
-                    `«En todo» lo renombra en el historial y en todos los días, conservando marcas y gráficas.` +
+                    `«En todo» lo renombra en el historial y en las plantillas, conservando marcas y gráficas.` +
                     (exists ? ` Ojo: «${name}» ya existe y se unirán los dos historiales.` : ''),
                     () => renameEverywhere(oldName, name, group),
                     {
@@ -2664,7 +2791,7 @@ ${inputs}
                             ex.name = name;
                             saveCurrent();
                             renderWorkoutView();
-                            showToast('Nombre cambiado solo en este día');
+                            showToast('Nombre cambiado solo en este entreno');
                         }
                     }
                 );
@@ -2694,17 +2821,22 @@ ${inputs}
         }
 
         function addExerciseToDay(name, group, notes, force) {
-            const day = appState.current;
+            const day = templateDraft || appState.current;
             if (!force && IronCore.dayHasExercise(day, name)) {
                 showConfirmModal(
-                    'Ya está en este día',
-                    `«${name}» ya está en la lista de hoy. ¿Lo añades otra vez?`,
+                    'Ya está en la lista',
+                    `«${name}» ya está en la lista. ¿Lo añades otra vez?`,
                     () => addExerciseToDay(name, group, notes, true),
                     { okText: 'Añadir igualmente', cancelText: 'No' }
                 );
                 return;
             }
             const cardio = group === 'Cardio';
+            if (templateDraft) {
+                templateDraft.exercises.push({ name, group, notes, sets: cardio ? 1 : selectedInitialSets });
+                renderTemplateEditor();
+                return;
+            }
             // Marcas previas desde la última vez que se hizo este ejercicio
             const last = IronCore.lastExerciseEntry(appState.history, name);
             const count = cardio ? 1 : selectedInitialSets;
@@ -4044,19 +4176,20 @@ ${inputs}
             else showToast('La copia no se pudo guardar entera (memoria llena). No cierres la app y haz un Backup JSON', 'error');
         }
 
-        function confirmResetRoutine() {
+        function confirmRestoreFactoryTemplates() {
             showConfirmModal(
-                '¿Restaurar rutina original?',
-                'Se volverán a cargar los 6 días + 1 opcional por defecto. Tu historial guardado se mantendrá intacto.',
+                '¿Restaurar plantillas de fábrica?',
+                'Se vuelven a poner las 6 plantillas de fábrica (Pecho, Pierna, Espalda, Brazos, Hombro, Recuerdo Pecho + Espalda). Las que has creado tú se quedan. Tu historial y el entreno en curso no cambian.',
                 () => {
-                    appState.routine = IronCore.refreshPrevMarks(applyRoutineRenames(IronCore.buildDefaultRoutine()), appState.history);
-                    appState.activeDayIndex = 0;
-                    saveCurrent();
-                    renderDayTabs();
+                    const factory = applyTemplateRenames(IronCore.buildFactoryTemplates());
+                    const others = appState.templates.filter(t => !factory.some(ft => ft.name === t.name || ft.id === t.id));
+                    appState.templates = factory.concat(others);
+                    saveTemplates();
                     renderWorkoutView();
                     switchTab('workout');
-                    showToast('Rutina restaurada a valores iniciales');
-                }
+                    showToast('Plantillas de fábrica restauradas');
+                },
+                { okText: 'Restaurar' }
             );
         }
 
