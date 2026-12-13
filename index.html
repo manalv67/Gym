@@ -3088,6 +3088,8 @@ ${inputs}
                 `«${w.name}» tiene series marcadas del ${fecha} que no se guardaron. ¿Lo guardo en el historial con esa fecha o lo descarto?`,
                 () => {
                     if (!saveWorkout(w, when, null)) return;
+                    // «Anterior» del entreno en curso puede venir de este entreno
+                    if (appState.current) { IronCore.refreshPrevMarks(appState.current, appState.history); saveCurrent(); }
                     renderWorkoutView();
                     showToast('Entreno guardado con su fecha');
                     next();
