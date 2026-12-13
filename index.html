@@ -278,15 +278,17 @@
             </div>
         </header>
 
-        <!-- Selector de Días (D1 a D7+) con scroll horizontal suave -->
-        <div id="day-tabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-3">
-            <!-- Se renderiza dinámicamente por JS -->
-        </div>
+        <!-- Pantalla de inicio (sin entreno en curso): se dibuja por JS -->
+        <div id="start-screen" class="hidden"></div>
 
-        <!-- Barra de resumen rápido del día -->
+        <!-- Entreno en curso -->
+        <div id="workout-active">
+        <!-- Barra de resumen rápido del entreno (tocar el nombre para cambiarlo) -->
         <div class="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-3 mb-4 flex items-center justify-between gap-2">
             <div class="min-w-0">
-                <h2 id="day-title-banner" class="text-sm sm:text-base font-bold text-white truncate">Día 1: Pecho</h2>
+                <button type="button" onclick="renameCurrentWorkout()" class="block max-w-full text-left active:opacity-70" title="Cambiar el nombre del entreno">
+                    <h2 id="day-title-banner" class="text-sm sm:text-base font-bold text-white truncate">Entreno</h2>
+                </button>
                 <p id="day-progress-text" class="text-xs text-zinc-400 mt-0.5">0 de 0 series completadas</p>
             </div>
             <button onclick="openAddExerciseModal()" class="shrink-0 flex items-center gap-1 bg-zinc-800 hover:bg-zinc-700 text-emerald-400 text-xs font-bold px-3 py-2 rounded-xl border border-zinc-700/70 active:scale-95 transition">
@@ -295,7 +297,7 @@
             </button>
         </div>
 
-        <!-- Lista de Ejercicios del Día -->
+        <!-- Lista de Ejercicios del entreno -->
         <div id="exercises-container" class="space-y-4">
             <!-- Tarjetas de ejercicios renderizadas por JS -->
         </div>
@@ -311,7 +313,8 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 <span>Descartar entreno</span>
             </button>
-            <p class="text-center text-[11px] text-zinc-500 mt-2">Borra lo apuntado hoy en este día y empieza de 0. No se guarda nada.</p>
+            <p class="text-center text-[11px] text-zinc-500 mt-2">Borra lo apuntado en este entreno. No se guarda nada.</p>
+        </div>
         </div>
     </main>
 
@@ -1620,30 +1623,33 @@ var IronCore = (function () {
         }
 
         /**
-         * 2. RUTINA PRECARGADA (6 DÍAS + DÍA 7 OPCIONAL DE DESCANSO ACTIVO)
-         */
-        // Rutina real del usuario (definida en IronCore.ROUTINE_SPEC)
-        const DEFAULT_ROUTINE = IronCore.buildDefaultRoutine();
-
-        /**
-         * 3. ESTADO GLOBAL Y PERSISTENCIA EN LOCALSTORAGE
+         * 2-3. ESTADO GLOBAL Y PERSISTENCIA EN LOCALSTORAGE
+         * Mejora 23: plantillas + un solo entreno en curso (null si no hay ninguno).
+         * ROUTINE y ACTIVE_DAY son de los datos antiguos (días D1–D7): solo se leen para migrar.
          */
         const STORAGE_KEYS = {
-            ROUTINE: 'ironlog_routine_v1',
+            TEMPLATES: 'ironlog_templates_v1',
+            CURRENT: 'ironlog_current_v1',
             HISTORY: 'ironlog_history_v1',
             SETTINGS: 'ironlog_settings_v1',
+            ROUTINE: 'ironlog_routine_v1',
             ACTIVE_DAY: 'ironlog_active_day_v1',
             DATA_VERSION: 'ironlog_data_version'
         };
 
         let appState = {
-            routine: [],
+            templates: [],
+            current: null,
             history: [],
             settings: {
                 defaultRestSeconds: 120
-            },
-            activeDayIndex: 0
+            }
         };
+
+        // Entreno en curso + plantillas: donde se buscan ejercicios y se aplican cambios de nombre
+        function workoutsAndTemplates() {
+            return (appState.current ? [appState.current] : []).concat(appState.templates);
+        }
 
         // Variables del cronómetro manual de sesión
         // (guardan la hora real en localStorage: sobreviven al segundo plano y a una recarga)
@@ -1710,17 +1716,11 @@ var IronCore = (function () {
 
         function loadState() {
             try {
-                const savedDay = localStorage.getItem(STORAGE_KEYS.ACTIVE_DAY);
-
                 const savedVersion = parseInt(localStorage.getItem(STORAGE_KEYS.DATA_VERSION) || '0', 10) || 0;
 
                 appState.history = readStoredJSON(STORAGE_KEYS.HISTORY, [], Array.isArray);
-                // Sin rutina guardada (o dañada): la de fábrica, con las marcas del historial
-                const storedRoutine = readStoredJSON(STORAGE_KEYS.ROUTINE, null, v => Array.isArray(v) && v.length > 0);
                 const savedSettings = readStoredJSON(STORAGE_KEYS.SETTINGS, {}, v => v && typeof v === 'object');
                 appState.settings = { ...appState.settings, ...savedSettings };
-                appState.routine = storedRoutine
-                    || IronCore.refreshPrevMarks(applyRoutineRenames(JSON.parse(JSON.stringify(DEFAULT_ROUTINE))), appState.history);
                 if (!(Number(appState.settings.defaultRestSeconds) > 0)) appState.settings.defaultRestSeconds = 120;
                 // Mejora 5: descanso genérico de 2 min, también en móviles con otro valor guardado (una sola vez)
                 if (!appState.settings.rest120Applied) {
@@ -1728,55 +1728,63 @@ var IronCore = (function () {
                     appState.settings.rest120Applied = true;
                     saveSettings();
                 }
-                if (savedDay !== null) {
-                    const parsedDay = parseInt(savedDay, 10);
-                    if (!isNaN(parsedDay) && parsedDay >= 0) appState.activeDayIndex = parsedDay;
-                }
-
-                // Actualización de datos (v2): rutina real + historial de Strong, sin perder nada
-                const migrated = IronCore.migrate({
-                    routine: appState.routine,
-                    history: appState.history,
-                    settings: appState.settings,
-                    activeDayIndex: appState.activeDayIndex,
-                    version: savedVersion
-                });
-                appState.routine = migrated.routine;
-                appState.history = migrated.history;
-                appState.settings = migrated.settings;
-                appState.activeDayIndex = Math.min(Math.max(0, migrated.activeDayIndex), appState.routine.length - 1);
 
                 if (savedVersion < IronCore.DATA_VERSION) {
-                    const saved = [saveRoutine(), saveHistory()].every(Boolean);
+                    // Datos antiguos (días D1–D7): se pasan a plantillas + entreno en curso, sin perder nada
+                    const storedRoutine = readStoredJSON(STORAGE_KEYS.ROUTINE, null, v => Array.isArray(v) && v.length > 0);
+                    const savedDay = parseInt(localStorage.getItem(STORAGE_KEYS.ACTIVE_DAY) || '0', 10) || 0;
+                    const migrated = IronCore.migrate({
+                        routine: storedRoutine || IronCore.buildDefaultRoutine(),
+                        history: appState.history,
+                        settings: appState.settings,
+                        activeDayIndex: savedDay,
+                        version: storedRoutine ? savedVersion : Math.max(savedVersion, 2)
+                    });
+                    appState.templates = applyTemplateRenames(migrated.templates);
+                    appState.current = migrated.current;
+                    appState.history = migrated.history;
+                    appState.settings = migrated.settings;
+                    const pending = (migrated.staleDays || []);
+                    if (pending.length) appState.settings.pendingStale = [...(appState.settings.pendingStale || []), ...pending];
+                    if (appState.current) IronCore.refreshPrevMarks(appState.current, appState.history);
+                    const saved = [saveTemplates(), saveCurrent(), saveHistory()].every(Boolean);
                     saveSettings();
                     // Si no se pudo guardar, la versión no sube: la actualización se repite la próxima vez
-                    if (saved) {
-                        localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, String(appState.activeDayIndex));
-                        localStorage.setItem(STORAGE_KEYS.DATA_VERSION, String(IronCore.DATA_VERSION));
-                    }
+                    if (saved) localStorage.setItem(STORAGE_KEYS.DATA_VERSION, String(IronCore.DATA_VERSION));
+                } else {
+                    appState.templates = readStoredJSON(STORAGE_KEYS.TEMPLATES, null, Array.isArray) || IronCore.buildFactoryTemplates();
+                    appState.current = readStoredJSON(STORAGE_KEYS.CURRENT, null, v => v === null || (v && Array.isArray(v.exercises)));
                 }
 
                 if (damagedKeys.length) {
-                    // Al menos se recupera el historial de Strong que viene con la app
-                    if (damagedKeys.includes(STORAGE_KEYS.HISTORY)) appState.history = withSeedAndRenames(appState.history);
                     showToast('Había datos dañados. Se guardó una copia aparte; restaura tu último Backup JSON en Ajustes', 'error');
                 }
             } catch (error) {
                 console.error('Error cargando datos de localStorage:', error);
-                if (!Array.isArray(appState.routine) || !appState.routine.length) {
-                    appState.routine = applyRoutineRenames(JSON.parse(JSON.stringify(DEFAULT_ROUTINE)));
+                if (!Array.isArray(appState.templates) || !appState.templates.length) {
+                    appState.templates = applyTemplateRenames(IronCore.buildFactoryTemplates());
                 }
                 if (!Array.isArray(appState.history)) appState.history = [];
             }
         }
 
         // Devuelven true si se guardó (false: memoria llena u otro error)
-        function saveRoutine() {
+        function saveCurrent() {
             try {
-                localStorage.setItem(STORAGE_KEYS.ROUTINE, JSON.stringify(appState.routine));
+                localStorage.setItem(STORAGE_KEYS.CURRENT, JSON.stringify(appState.current));
                 return true;
             } catch (e) {
                 showToast('Error al guardar en memoria local', 'error');
+                return false;
+            }
+        }
+
+        function saveTemplates() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(appState.templates));
+                return true;
+            } catch (e) {
+                showToast('Error al guardar las plantillas', 'error');
                 return false;
             }
         }
@@ -1791,13 +1799,13 @@ var IronCore = (function () {
             }
         }
 
-        // Pone en la rutina los nombres cambiados «En todo» (Restaurar rutina, copias)
-        function applyRoutineRenames(routine) {
+        // Pone en las plantillas los nombres cambiados «En todo» (plantillas de fábrica, copias)
+        function applyTemplateRenames(templates) {
             const renames = appState.settings.renames;
-            (routine || []).forEach(d => (d.exercises || []).forEach(ex => {
+            (templates || []).forEach(t => (t.exercises || []).forEach(ex => {
                 ex.name = IronCore.resolveRename(ex.name, renames);
             }));
-            return routine;
+            return templates;
         }
 
         function saveSettings() {
@@ -1883,36 +1891,6 @@ var IronCore = (function () {
         /**
          * 5. RENDERIZADO DE LA INTERFAZ DE ENTRENAMIENTO Y REORDENACIÓN
          */
-        function renderDayTabs() {
-            const container = document.getElementById('day-tabs');
-            container.innerHTML = '';
-
-            appState.routine.forEach((day, idx) => {
-                const isActive = idx === appState.activeDayIndex;
-                const btn = document.createElement('button');
-                btn.onclick = () => selectDay(idx);
-                btn.className = `shrink-0 px-3.5 py-2 rounded-xl border transition-all flex flex-col items-center min-w-[66px] active:scale-95 ${
-                    isActive
-                        ? 'bg-emerald-500 border-emerald-400 text-zinc-950 shadow-md shadow-emerald-500/20'
-                        : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700'
-                }`;
-
-                btn.innerHTML = `
-                    <span class="text-xs font-extrabold tracking-tight">${escapeHtml(day.shortName)}</span>
-                    <span class="text-[10px] font-semibold truncate max-w-[62px] ${isActive ? 'text-zinc-900' : 'text-zinc-500'}">${escapeHtml(day.focus)}</span>
-                `;
-                container.appendChild(btn);
-            });
-        }
-
-        function selectDay(index) {
-            appState.activeDayIndex = index;
-            localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, index.toString());
-            renderDayTabs();
-            renderWorkoutDay();
-            checkStaleWorkout();
-        }
-
         /**
          * Mueve un ejercicio hacia arriba (-1) o hacia abajo (+1) conservando todas sus series y datos.
          * Mejora 13: la pantalla acompaña al ejercicio. Su tarjeta (y sus flechas) se queda en el
@@ -1923,7 +1901,7 @@ var IronCore = (function () {
         }
 
         function moveExercise(index, direction) {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             const targetIndex = index + direction;
 
             if (!day || targetIndex < 0 || targetIndex >= day.exercises.length) return;
@@ -1935,8 +1913,8 @@ var IronCore = (function () {
             day.exercises[index] = day.exercises[targetIndex];
             day.exercises[targetIndex] = moved;
 
-            saveRoutine();
-            renderWorkoutDay();
+            saveCurrent();
+            renderWorkoutView();
 
             const newCard = exerciseCard(moved.id);
             if (!newCard) return;
@@ -1959,7 +1937,7 @@ var IronCore = (function () {
 
         function restIsRunningFor(exerciseId, setIndex) {
             const t = restState && !restState.notified && restState.target;
-            return !!t && t.dayIndex === appState.activeDayIndex && t.exerciseId === exerciseId && t.setIndex === setIndex;
+            return !!t && t.exerciseId === exerciseId && t.setIndex === setIndex;
         }
 
         function restLineHTML(ex, setIndex, set) {
@@ -1999,8 +1977,8 @@ var IronCore = (function () {
 
         // Redibuja solo una línea (sin tocar las casillas: no se cierra el teclado)
         function refreshRestLine(target) {
-            if (!target || target.dayIndex !== appState.activeDayIndex) return;
-            const day = appState.routine[target.dayIndex];
+            if (!target) return;
+            const day = appState.current;
             const ex = day && day.exercises.find(e => e.id === target.exerciseId);
             const el = document.getElementById(restLineId(target.exerciseId, target.setIndex));
             if (ex && ex.sets[target.setIndex] && el) el.outerHTML = restLineHTML(ex, target.setIndex, ex.sets[target.setIndex]);
@@ -2008,12 +1986,12 @@ var IronCore = (function () {
 
         function markRestDone(target) {
             if (!target) return;
-            const day = appState.routine[target.dayIndex];
+            const day = appState.current;
             const ex = day && day.exercises.find(e => e.id === target.exerciseId);
             const set = ex && ex.sets[target.setIndex];
             if (set && set.completed) {
                 set.restDone = true;
-                saveRoutine();
+                saveCurrent();
             }
         }
 
@@ -2099,7 +2077,7 @@ ${inputs}
         }
 
         function updateDayProgress() {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             if (!day) return;
             let totalSets = 0;
             let completedSets = 0;
@@ -2110,23 +2088,43 @@ ${inputs}
             document.getElementById('day-progress-text').textContent = `${completedSets} de ${totalSets} series completadas`;
         }
 
-        function renderWorkoutDay() {
-            const day = appState.routine[appState.activeDayIndex];
-            if (!day) return;
+        // Cambiar el nombre del entreno en curso (tocando el título)
+        function renameCurrentWorkout() {
+            if (!appState.current) return;
+            const name = (window.prompt('Nombre del entreno', appState.current.name) || '').trim();
+            if (!name || name === appState.current.name) return;
+            appState.current.name = name;
+            saveCurrent();
+            renderWorkoutView();
+        }
 
-            document.getElementById('current-day-subtitle').textContent = `${day.shortName} • ${day.focus}`;
-            document.getElementById('day-title-banner').textContent = day.title;
+        // Pantalla de inicio (Mejora 23): se completa en la parte de plantillas
+        function renderStartScreen() {
+            document.getElementById('start-screen').innerHTML = '';
+        }
+
+        // Sin entreno en curso se ve la pantalla de inicio; con entreno, el entreno
+        function renderWorkoutView() {
+            const day = appState.current;
+            document.getElementById('workout-active').classList.toggle('hidden', !day);
+            document.getElementById('start-screen').classList.toggle('hidden', !!day);
+            if (!day) {
+                document.getElementById('current-day-subtitle').textContent = 'Sin entreno en curso';
+                renderStartScreen();
+                return;
+            }
+
+            document.getElementById('current-day-subtitle').textContent = day.name;
+            document.getElementById('day-title-banner').textContent = day.name;
             updateDayProgress();
 
             const container = document.getElementById('exercises-container');
             container.innerHTML = '';
 
             if (day.exercises.length === 0) {
-                // El día libre (Día 7) empieza vacío a propósito: se explica qué hacer
-                const emptyText = day.optional
-                    ? `<p class="text-sm font-bold text-white mb-1">Día libre</p>
-                       <p class="text-xs text-zinc-400 mb-4 leading-relaxed">Añade lo que vayas a hacer hoy: recuerdo suave de varias cosas, core o cardio suave. Verás los pesos de la última vez que hiciste cada ejercicio.</p>`
-                    : `<p class="text-sm text-zinc-400 mb-3">No hay ejercicios configurados en este día.</p>`;
+                // Un entreno vacío empieza sin ejercicios a propósito: se explica qué hacer
+                const emptyText = `<p class="text-sm font-bold text-white mb-1">Entreno vacío</p>
+                       <p class="text-xs text-zinc-400 mb-4 leading-relaxed">Añade lo que vayas a hacer hoy. Verás los pesos de la última vez que hiciste cada ejercicio.</p>`;
                 container.innerHTML = `
                     <div class="bg-zinc-900/60 border border-dashed border-zinc-800 rounded-2xl p-8 text-center">
                         ${emptyText}
@@ -2231,16 +2229,16 @@ ${inputs}
          * 6. INTERACCIONES CON SERIES Y EJERCICIOS
          */
         function updateSetField(exerciseId, setIndex, field, value) {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             const ex = day.exercises.find(e => e.id === exerciseId);
             if (!ex || !ex.sets[setIndex]) return;
 
             ex.sets[setIndex][field] = value;
-            saveRoutine();
+            saveCurrent();
         }
 
         function toggleSetComplete(exerciseId, setIndex) {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             const ex = day.exercises.find(e => e.id === exerciseId);
             if (!ex || !ex.sets[setIndex]) return;
 
@@ -2258,25 +2256,25 @@ ${inputs}
                 set.completedAt = Date.now(); // para detectar un entreno que se quedó sin guardar
 
                 if (!restRunning && !set.restDone && !IronCore.isCardio(ex)) {
-                    startRestTimer(defaultRest(), { dayIndex: appState.activeDayIndex, exerciseId, setIndex });
+                    startRestTimer(defaultRest(), { exerciseId, setIndex });
                 }
             } else {
                 delete set.completedAt;
             }
 
-            saveRoutine();
+            saveCurrent();
             // Solo cambia esta fila, su línea de descanso y el contador del día:
             // no salta el scroll ni se cierra el teclado (R13)
             const row = document.getElementById(setRowId(exerciseId, setIndex));
-            if (!row) { renderWorkoutDay(); return; }
+            if (!row) { renderWorkoutView(); return; }
             row.outerHTML = setRowHTML(ex, set, setIndex);
-            refreshRestLine({ dayIndex: appState.activeDayIndex, exerciseId, setIndex });
+            refreshRestLine({ exerciseId, setIndex });
             updateDayProgress();
             updateFloatingBar();
         }
 
         function addSet(exerciseId) {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             const ex = day.exercises.find(e => e.id === exerciseId);
             if (!ex) return;
 
@@ -2289,18 +2287,18 @@ ${inputs}
                 completed: false
             });
 
-            saveRoutine();
-            renderWorkoutDay();
+            saveCurrent();
+            renderWorkoutView();
         }
 
         function removeLastSet(exerciseId) {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             const ex = day.exercises.find(e => e.id === exerciseId);
             if (!ex || ex.sets.length <= 1) return;
 
             ex.sets.pop();
-            saveRoutine();
-            renderWorkoutDay();
+            saveCurrent();
+            renderWorkoutView();
         }
 
         /**
@@ -2316,14 +2314,14 @@ ${inputs}
         // ---- Buscar y elegir ejercicio (Mejoras 11 y 12) ----
         // Catálogo + rutina + historial, sin repetir; los renombrados salen con su nombre nuevo
         function knownExercises() {
-            return IronCore.exerciseCandidates(appState.routine, appState.history, appState.settings.renames);
+            return IronCore.exerciseCandidates(workoutsAndTemplates(), appState.history, appState.settings.renames);
         }
 
         function pickItemHTML(c) {
-            const inDay = IronCore.dayHasExercise(appState.routine[appState.activeDayIndex], c.name);
+            const inDay = IronCore.dayHasExercise(appState.current, c.name);
             return `<button type="button" data-name="${escapeHtml(c.name)}" data-group="${escapeHtml(c.group)}" class="ex-pick-item w-full flex items-center justify-between gap-2 text-left px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 active:bg-zinc-800">
                 <span class="min-w-0 truncate">${escapeHtml(c.name)}</span>
-                <span class="shrink-0 text-[10px] font-semibold ${inDay ? 'text-amber-400' : 'text-zinc-500'}">${inDay ? 'ya en el día' : escapeHtml(c.group)}</span>
+                <span class="shrink-0 text-[10px] font-semibold ${inDay ? 'text-amber-400' : 'text-zinc-500'}">${inDay ? 'ya en el entreno' : escapeHtml(c.group)}</span>
             </button>`;
         }
 
@@ -2425,6 +2423,17 @@ ${inputs}
             hideExerciseSuggest();
         }
 
+        // Grupo por defecto al crear un ejercicio: el que más se repite en el entreno
+        function mainGroupOfWorkout() {
+            const count = {};
+            ((appState.current && appState.current.exercises) || []).forEach(ex => {
+                const g = ex.group || IronCore.groupForExercise(ex.name);
+                count[g] = (count[g] || 0) + 1;
+            });
+            const best = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+            return best || IronCore.GROUPS[0];
+        }
+
         function openAddExerciseModal() {
             editingExerciseId = null;
             document.getElementById('exercise-modal-title').textContent = 'Añadir Ejercicio';
@@ -2433,8 +2442,7 @@ ${inputs}
             document.getElementById('ex-sets-count-group').classList.remove('hidden');
             document.getElementById('ex-picker-group').classList.remove('hidden');
             selectInitialSets(4);
-            const dayFocus = appState.routine[appState.activeDayIndex].focus;
-            fillGroupSelect(dayFocus);
+            fillGroupSelect(mainGroupOfWorkout());
             hideExerciseSuggest();
 
             const modal = document.getElementById('exercise-modal');
@@ -2443,7 +2451,7 @@ ${inputs}
         }
 
         function openEditExerciseModal(exerciseId) {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             const ex = day.exercises.find(e => e.id === exerciseId);
             if (!ex) return;
 
@@ -2490,7 +2498,7 @@ ${inputs}
                 return;
             }
 
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
 
             if (editingExerciseId) {
                 const ex = day.exercises.find(e => e.id === editingExerciseId);
@@ -2504,9 +2512,9 @@ ${inputs}
                     : 0;
                 if (timesInHistory === 0) {
                     ex.name = name;
-                    saveRoutine();
+                    saveCurrent();
                     closeExerciseModal();
-                    renderWorkoutDay();
+                    renderWorkoutView();
                     showToast('Ejercicio actualizado');
                     return;
                 }
@@ -2527,8 +2535,8 @@ ${inputs}
                             // Conserva el dibujo del nombre antiguo
                             if (!ex.img) ex.img = exerciseImage(ex) || undefined;
                             ex.name = name;
-                            saveRoutine();
-                            renderWorkoutDay();
+                            saveCurrent();
+                            renderWorkoutView();
                             showToast('Nombre cambiado solo en este día');
                         }
                     }
@@ -2559,7 +2567,7 @@ ${inputs}
         }
 
         function addExerciseToDay(name, group, notes, force) {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             if (!force && IronCore.dayHasExercise(day, name)) {
                 showConfirmModal(
                     'Ya está en este día',
@@ -2590,17 +2598,19 @@ ${inputs}
                 notes,
                 sets
             });
-            saveRoutine();
-            renderWorkoutDay();
-            showToast('Ejercicio añadido al día');
+            saveCurrent();
+            renderWorkoutView();
+            showToast('Ejercicio añadido al entreno');
         }
 
-        // Renombra en el historial y en toda la rutina, y lo recuerda para importaciones futuras de Strong
+        // Renombra en el historial, el entreno en curso y las plantillas, y lo recuerda para copias antiguas
         function renameEverywhere(oldName, newName, group) {
-            const r = IronCore.renameExercise(appState.routine, appState.history, oldName, newName);
-            appState.routine = r.routine;
+            const r = IronCore.renameExercise(workoutsAndTemplates(), appState.history, oldName, newName);
+            const hasCurrent = !!appState.current;
+            appState.current = hasCurrent ? r.routine[0] : null;
+            appState.templates = hasCurrent ? r.routine.slice(1) : r.routine;
             appState.history = r.history;
-            appState.routine.forEach(d => d.exercises.forEach(e => { if (e.name === newName) e.group = group; }));
+            workoutsAndTemplates().forEach(d => d.exercises.forEach(e => { if (e.name === newName) e.group = group; }));
             appState.history.forEach(h => (h.exercises || []).forEach(e => { if (e.name === newName) e.group = group; }));
 
             const renames = { ...(appState.settings.renames || {}) };
@@ -2608,11 +2618,12 @@ ${inputs}
             delete renames[newName]; // si se vuelve a un nombre anterior, se quita el desvío
             appState.settings.renames = renames;
 
-            appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
-            saveRoutine();
+            if (appState.current) IronCore.refreshPrevMarks(appState.current, appState.history);
+            saveCurrent();
+            saveTemplates();
             saveHistory();
             saveSettings();
-            renderWorkoutDay();
+            renderWorkoutView();
             showToast(`Renombrado en ${r.sessions} entrenos${r.merged ? ' (historiales unidos)' : ''}`);
         }
 
@@ -2623,7 +2634,7 @@ ${inputs}
         }
 
         function openExerciseImage(exerciseId) {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             const ex = day && day.exercises.find(e => e.id === exerciseId);
             const img = ex && exerciseImage(ex);
             if (!img) return;
@@ -2648,12 +2659,12 @@ ${inputs}
         function confirmDeleteExercise(exerciseId) {
             showConfirmModal(
                 'Eliminar ejercicio',
-                '¿Seguro que quieres quitar este ejercicio de la rutina de este día?',
+                '¿Seguro que quieres quitar este ejercicio del entreno?',
                 () => {
-                    const day = appState.routine[appState.activeDayIndex];
+                    const day = appState.current;
                     day.exercises = day.exercises.filter(e => e.id !== exerciseId);
-                    saveRoutine();
-                    renderWorkoutDay();
+                    saveCurrent();
+                    renderWorkoutView();
                     showToast('Ejercicio eliminado');
                 }
             );
@@ -2723,12 +2734,12 @@ ${inputs}
             });
             // «Anterior» de todos los días: la última vez que se hizo cada ejercicio
             appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
-            saveRoutine();
+            saveCurrent();
             return true;
         }
 
         function finishWorkout() {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             const { completedSetsCount, totalVolume } = collectWorkout(day);
 
             if (completedSetsCount === 0) {
@@ -2746,7 +2757,7 @@ ${inputs}
                     if (!saveDayWorkout(day, new Date(), durationMins)) return;
                     stopAndHideTimer();
                     resetSessionTimer();
-                    renderWorkoutDay();
+                    renderWorkoutView();
                     showToast('¡Entrenamiento guardado con éxito!');
                 }
             );
@@ -2758,12 +2769,12 @@ ${inputs}
                 s.weight = ''; s.reps = ''; s.completed = false; s.restDone = false;
                 delete s.completedAt;
             }));
-            saveRoutine();
+            saveCurrent();
         }
 
         // Descartar entreno: para cuando se entra en un día por error o se quiere empezar de 0
         function discardWorkout() {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             if (!day) return;
             const hasData = day.exercises.some(ex => ex.sets.some(s => s.completed || String(s.weight ?? '') !== '' || String(s.reps ?? '') !== ''));
             if (!hasData) {
@@ -2777,7 +2788,7 @@ ${inputs}
                     clearDaySets(day);
                     stopAndHideTimer();
                     resetSessionTimer();
-                    renderWorkoutDay();
+                    renderWorkoutView();
                     showToast('Entreno descartado: empiezas de 0');
                 },
                 { okText: 'Descartar' }
@@ -2788,7 +2799,7 @@ ${inputs}
         // se pregunta si guardarlo con su fecha o descartarlo
         const STALE_MS = 12 * 3600 * 1000;
         function checkStaleWorkout() {
-            const day = appState.routine[appState.activeDayIndex];
+            const day = appState.current;
             if (!day) return;
             const stamps = [];
             day.exercises.forEach(ex => ex.sets.forEach(s => { if (s.completed && s.completedAt) stamps.push(s.completedAt); }));
@@ -2800,7 +2811,7 @@ ${inputs}
                 `«${day.title}» tiene series marcadas del ${fecha} que no se guardaron. ¿Lo guardo en el historial con esa fecha o lo descarto?`,
                 () => {
                     if (!saveDayWorkout(day, when, null)) return;
-                    renderWorkoutDay();
+                    renderWorkoutView();
                     showToast('Entreno guardado con su fecha');
                 },
                 {
@@ -2808,7 +2819,7 @@ ${inputs}
                     cancelText: 'Descartar',
                     onCancel: () => {
                         clearDaySets(day);
-                        renderWorkoutDay();
+                        renderWorkoutView();
                         showToast('Series descartadas');
                     }
                 }
@@ -3051,7 +3062,7 @@ ${inputs}
         // ¿Se ve en pantalla la línea de descanso de la serie? (descontando el teclado)
         function restLineOnScreen() {
             const t = restState && restState.target;
-            if (!t || currentTab !== 'workout' || t.dayIndex !== appState.activeDayIndex) return false;
+            if (!t || currentTab !== 'workout' || !appState.current) return false;
             const line = document.getElementById(restLineId(t.exerciseId, t.setIndex));
             if (!line) return false;
             const r = line.getBoundingClientRect();
@@ -3281,12 +3292,13 @@ ${inputs}
         // «Anterior» deja de mostrar pesos que ya no están en el historial: vuelve a los del
         // entreno anterior y, si era la única vez que se hizo el ejercicio, se queda vacío
         function refreshPrevAfterHistoryChange(oldExercises) {
-            appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
+            if (!appState.current) return;
+            IronCore.refreshPrevMarks(appState.current, appState.history);
             oldExercises.forEach(rex => {
                 if (IronCore.lastExerciseEntry(appState.history, rex.name)) return;
-                appState.routine.forEach(d => d.exercises.forEach(ex => {
+                appState.current.exercises.forEach(ex => {
                     if (ex.name === rex.name) ex.sets.forEach(s => { s.prevWeight = ''; s.prevReps = ''; });
-                }));
+                });
             });
         }
 
@@ -3427,9 +3439,9 @@ ${inputs}
                 return;
             }
             refreshPrevAfterHistoryChange(original.exercises || []);
-            saveRoutine();
+            saveCurrent();
             closeHistoryEdit();
-            renderWorkoutDay();
+            renderWorkoutView();
             renderHistory();
             showToast('Entreno actualizado');
         }
@@ -3445,8 +3457,8 @@ ${inputs}
                 }
                 refreshPrevAfterHistoryChange((removed && removed.exercises) || []);
                 saveHistory();
-                saveRoutine();
-                renderWorkoutDay();
+                saveCurrent();
+                renderWorkoutView();
                 renderHistory();
                 showToast('Registro eliminado');
             });
@@ -3658,7 +3670,7 @@ ${inputs}
             appState.settings.defaultRestSeconds = Math.min(REST_MAX, Math.max(REST_MIN, defaultRest() + delta));
             saveSettings();
             renderSettingsUI();
-            renderWorkoutDay(); // las líneas de descanso muestran el nuevo tiempo
+            renderWorkoutView(); // las líneas de descanso muestran el nuevo tiempo
         }
 
         function formatClock(totalSec) {
@@ -3736,8 +3748,8 @@ ${inputs}
             appState.history = res.history;
             appState.routine = IronCore.refreshPrevMarks(appState.routine, appState.history);
             saveHistory();
-            saveRoutine();
-            renderWorkoutDay();
+            saveCurrent();
+            renderWorkoutView();
             let msg = `Strong: ${res.added} nuevas, ${res.updated} actualizadas`;
             if (failedChunks) msg += ` · ${failedChunks} sin fecha`;
             const skipped = sessions.reduce((n, s) => n + (s.skippedLines || 0), 0);
@@ -3859,12 +3871,12 @@ ${inputs}
             IronCore.fixJalones(appState.history, appState.settings.renames);
             appState.routine = IronCore.refreshPrevMarks(applyRoutineRenames(appState.routine), appState.history);
 
-            const saved = [saveRoutine(), saveHistory()].every(Boolean);
+            const saved = [saveCurrent(), saveHistory()].every(Boolean);
             saveSettings();
             appState.activeDayIndex = 0;
             try { localStorage.setItem(STORAGE_KEYS.ACTIVE_DAY, '0'); } catch (e) { /* sin espacio */ }
             renderDayTabs();
-            renderWorkoutDay();
+            renderWorkoutView();
             renderSettingsUI();
             if (saved) showToast('Copia restaurada correctamente');
             else showToast('La copia no se pudo guardar entera (memoria llena). No cierres la app y haz un Backup JSON', 'error');
@@ -3877,9 +3889,9 @@ ${inputs}
                 () => {
                     appState.routine = IronCore.refreshPrevMarks(applyRoutineRenames(IronCore.buildDefaultRoutine()), appState.history);
                     appState.activeDayIndex = 0;
-                    saveRoutine();
+                    saveCurrent();
                     renderDayTabs();
-                    renderWorkoutDay();
+                    renderWorkoutView();
                     switchTab('workout');
                     showToast('Rutina restaurada a valores iniciales');
                 }
@@ -3988,8 +4000,7 @@ ${inputs}
             setupKeyboardFix();
             generateAppIcon();
             loadState();
-            renderDayTabs();
-            renderWorkoutDay();
+            renderWorkoutView();
             loadTimers();
             tickClocks();
             startClockLoop();
