@@ -1344,7 +1344,7 @@ var IronCore = (function () {
         return out;
     }
 
-    var DATA_VERSION = 5;
+    var DATA_VERSION = 6;
 
     // v3 (Mejora 8): el Día 7 pasa a ser un día libre. Se quitan los ejercicios que traía
     // de fábrica (id d7_e1…); los que añadió el usuario (id ex_…) se quedan.
@@ -1388,6 +1388,110 @@ var IronCore = (function () {
         return history;
     }
 
+    // ----- v6 (Mejora 23): días → plantillas + entreno en curso -----
+    function copyObj(o) {
+        var out = {};
+        Object.keys(o || {}).forEach(function (k) { out[k] = o[k]; });
+        return out;
+    }
+
+    // Nombres limpios, ids «w_<ms>» sin repetir, sin dayTitle/focus/source. Nada más cambia.
+    function convertHistoryV6(history) {
+        var used = {};
+        (history || []).forEach(function (r) { used[String(r.id)] = true; });
+        return (history || []).map(function (r) {
+            var out = copyObj(r);
+            out.name = r.name || cleanWorkoutName(r.dayTitle);
+            if (String(r.id).indexOf('strong_') === 0) {
+                var ms = Date.parse(r.date);
+                if (isNaN(ms)) ms = 0;
+                while (used['w_' + ms]) ms++;
+                out.id = 'w_' + ms;
+                used[out.id] = true;
+            }
+            delete out.dayTitle;
+            delete out.focus;
+            delete out.source;
+            return out;
+        });
+    }
+
+    function dayHasData(day) {
+        return (day.exercises || []).some(function (ex) {
+            return (ex.sets || []).some(function (s) {
+                return s.completed || String(s.weight == null ? '' : s.weight) !== '' || String(s.reps == null ? '' : s.reps) !== '';
+            });
+        });
+    }
+
+    function dayStamps(day) {
+        var stamps = [];
+        (day.exercises || []).forEach(function (ex) {
+            (ex.sets || []).forEach(function (s) { if (s.completed && s.completedAt) stamps.push(s.completedAt); });
+        });
+        return stamps;
+    }
+
+    function dayAsWorkout(day) {
+        var stamps = dayStamps(day);
+        var templateId = TEMPLATE_IDS[day.id] || null;
+        return {
+            // El día libre (D7) equivale a un entreno vacío
+            name: templateId ? cleanWorkoutName(day.title) : FREE_WORKOUT_NAME,
+            templateId: templateId,
+            startedAt: stamps.length ? Math.min.apply(null, stamps) : Date.now(),
+            exercises: JSON.parse(JSON.stringify(day.exercises || []))
+        };
+    }
+
+    function migrateToV6(saved) {
+        var routine = saved.routine || [];
+        var templates = routine.filter(function (d) { return TEMPLATE_IDS[d.id]; }).map(function (d) {
+            return templateFromWorkout(d, TEMPLATE_IDS[d.id], cleanWorkoutName(d.title));
+        });
+        // Entreno en curso: el día con datos más reciente; si nadie tiene hora, el día activo
+        var best = null;
+        var bestStamp = -1;
+        routine.forEach(function (d) {
+            var stamps = dayStamps(d);
+            if (!stamps.length) return;
+            var last = Math.max.apply(null, stamps);
+            if (last > bestStamp) { bestStamp = last; best = d; }
+        });
+        if (!best) {
+            var active = routine[parseInt(saved.activeDayIndex, 10) || 0];
+            if (active && dayHasData(active)) best = active;
+        }
+        var staleDays = routine.filter(function (d) { return d !== best && dayStamps(d).length > 0; }).map(dayAsWorkout);
+        var settings = copyObj(saved.settings);
+        delete settings.deletedStrong;
+        return {
+            templates: templates,
+            current: best ? dayAsWorkout(best) : null,
+            staleDays: staleDays,
+            history: convertHistoryV6(saved.history),
+            settings: settings
+        };
+    }
+
+    // Copia de seguridad: nueva (con plantillas) tal cual; antigua (con rutina) convertida
+    function convertBackup(data) {
+        if (Array.isArray(data.templates)) {
+            return {
+                templates: data.templates,
+                current: data.current || null,
+                staleDays: [],
+                history: Array.isArray(data.history) ? data.history : [],
+                settings: copyObj(data.settings)
+            };
+        }
+        var routine = emptyFreeDay(data.routine || []);
+        var history = Array.isArray(data.history) ? data.history : [];
+        mergeFlyVariants(routine, history);
+        fixJalones(history, data.settings && data.settings.renames);
+        return migrateToV6({ routine: routine, history: history, settings: data.settings, activeDayIndex: 0 });
+    }
+
     function migrate(saved) {
         var version = saved.version || 0;
         if (version >= DATA_VERSION) return saved;
@@ -1399,8 +1503,8 @@ var IronCore = (function () {
             version: DATA_VERSION
         };
         if (version < 2) {
-            // v2: rutina real + historial de Strong, sin perder nada
-            out.history = withStrongSeed(saved.history || []);
+            // v2: rutina real, sin perder nada del historial
+            out.history = saved.history || [];
             out.routine = refreshPrevMarks(buildDefaultRoutine(), out.history);
         }
         if (version < 3) out.routine = emptyFreeDay(out.routine);
@@ -1425,7 +1529,9 @@ var IronCore = (function () {
         if (isNaN(day) || day < 0) day = 0;
         if (day > out.routine.length - 1) day = out.routine.length - 1;
         out.activeDayIndex = day;
-        return out;
+        var v6 = migrateToV6(out);
+        v6.version = DATA_VERSION;
+        return v6;
     }
 
     // ----- Estadísticas para la pestaña Progreso -----
@@ -1602,12 +1708,12 @@ var IronCore = (function () {
         return history.slice().sort(byDateAsc).map(function (r) {
             return {
                 f: localStamp(r.date),
-                n: r.dayTitle,
-                b: r.focus,
+                n: r.name || cleanWorkoutName(r.dayTitle),
                 d: formatDuration(r.durationMins),
                 x: (r.exercises || []).map(function (ex) {
                     return {
                         e: ex.name,
+                        g: exGroup(ex),
                         s: ex.sets.map(function (s, i) {
                             var row = [String(i + 1), Number(s.weight) || 0, Number(s.reps) || 0];
                             if (s.note) row.push(s.note);
@@ -1824,6 +1930,9 @@ var IronCore = (function () {
         mergeStrongRecords: mergeStrongRecords,
         withStrongSeed: withStrongSeed,
         migrate: migrate,
+        convertHistoryV6: convertHistoryV6,
+        migrateToV6: migrateToV6,
+        convertBackup: convertBackup,
         emptyFreeDay: emptyFreeDay,
         lastExerciseEntry: lastExerciseEntry,
         parseStrongShareText: parseStrongShareText,
