@@ -1181,6 +1181,83 @@ var IronCore = (function () {
         });
     }
 
+    // ----- Mejora 23: plantillas y entreno en curso -----
+    var FREE_WORKOUT_NAME = 'Entreno libre';
+    var TEMPLATE_IDS = { d1: 't_pecho', d2: 't_pierna', d3: 't_espalda', d4: 't_brazos', d5: 't_hombro', d6: 't_recuerdo' };
+
+    // «Día 3: Espalda» → «Espalda»; «Día 7 (Opcional): Descanso activo» → «Descanso activo»
+    function cleanWorkoutName(title) {
+        var name = String(title || '').replace(/^\s*Día\s*\d+\s*(\(Opcional\))?\s*:\s*/i, '').trim();
+        return name || FREE_WORKOUT_NAME;
+    }
+
+    function buildFactoryTemplates() {
+        return ROUTINE_SPEC.filter(function (spec) { return TEMPLATE_IDS[spec.dayId]; }).map(function (spec) {
+            return {
+                id: TEMPLATE_IDS[spec.dayId],
+                name: cleanWorkoutName(dayById(spec.dayId).title),
+                exercises: spec.exercises.map(function (pair) {
+                    return { name: pair[0], group: groupForExercise(pair[0]), notes: pair[1] + ' series', sets: pair[1] };
+                })
+            };
+        });
+    }
+
+    function emptyWorkout(now) {
+        return { name: FREE_WORKOUT_NAME, templateId: null, startedAt: now, exercises: [] };
+    }
+
+    function workoutExercise(name, group, notes, nSets, now, i) {
+        var sets = [];
+        for (var k = 0; k < nSets; k++) sets.push(emptySet());
+        return { id: 'ex_' + now + '_' + i, name: name, group: group || groupForExercise(name), notes: notes || '', sets: sets };
+    }
+
+    function workoutFromTemplate(template, history, now) {
+        var w = {
+            name: template.name,
+            templateId: template.id,
+            startedAt: now,
+            exercises: (template.exercises || []).map(function (ex, i) {
+                return workoutExercise(ex.name, ex.group, ex.notes, ex.sets, now, i);
+            })
+        };
+        return refreshPrevMarks(w, history);
+    }
+
+    function workoutFromRecord(record, history, renames, now) {
+        var w = {
+            name: record.name || cleanWorkoutName(record.dayTitle),
+            templateId: null,
+            startedAt: now,
+            exercises: (record.exercises || []).map(function (ex, i) {
+                return workoutExercise(resolveRename(ex.name, renames), ex.group, '', (ex.sets || []).length, now, i);
+            })
+        };
+        return refreshPrevMarks(w, history);
+    }
+
+    function templateFromWorkout(current, id, name) {
+        return {
+            id: id,
+            name: name,
+            exercises: (current.exercises || []).map(function (ex) {
+                return { name: ex.name, group: ex.group, notes: ex.notes || '', sets: (ex.sets || []).length };
+            })
+        };
+    }
+
+    function templateDiffers(template, current) {
+        var a = (template.exercises || []).map(function (ex) { return ex.name + '|' + ex.sets; });
+        var b = (current.exercises || []).map(function (ex) { return ex.name + '|' + (ex.sets || []).length; });
+        return a.join('\n') !== b.join('\n');
+    }
+
+    function findTemplate(templates, id) {
+        for (var i = 0; i < (templates || []).length; i++) if (templates[i].id === id) return templates[i];
+        return null;
+    }
+
     function byDateDesc(a, b) {
         return new Date(b.date) - new Date(a.date);
     }
@@ -1197,8 +1274,10 @@ var IronCore = (function () {
         return null;
     }
 
-    function refreshPrevMarks(routine, history) {
-        routine.forEach(function (day) {
+    // target: lista de días (datos antiguos) o un entreno con «exercises»
+    function refreshPrevMarks(target, history) {
+        var days = Array.isArray(target) ? target : [target];
+        days.forEach(function (day) {
             day.exercises.forEach(function (ex) {
                 var last = lastExerciseEntry(history, ex.name);
                 if (!last) return;
@@ -1211,7 +1290,7 @@ var IronCore = (function () {
                 });
             });
         });
-        return routine;
+        return target;
     }
 
     // Un mismo entreno de Strong se reconoce por fecha y hora al minuto: el texto compartido
@@ -1734,6 +1813,14 @@ var IronCore = (function () {
         DATA_VERSION: DATA_VERSION,
         buildDefaultRoutine: buildDefaultRoutine,
         refreshPrevMarks: refreshPrevMarks,
+        cleanWorkoutName: cleanWorkoutName,
+        buildFactoryTemplates: buildFactoryTemplates,
+        emptyWorkout: emptyWorkout,
+        workoutFromTemplate: workoutFromTemplate,
+        workoutFromRecord: workoutFromRecord,
+        templateFromWorkout: templateFromWorkout,
+        templateDiffers: templateDiffers,
+        findTemplate: findTemplate,
         mergeStrongRecords: mergeStrongRecords,
         withStrongSeed: withStrongSeed,
         migrate: migrate,
