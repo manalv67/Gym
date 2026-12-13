@@ -398,8 +398,19 @@
         </div>
 
         <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 mb-4">
+            <h2 class="text-sm font-bold text-white">Sobrecarga (últimas 4 semanas)</h2>
+            <p class="text-[11px] text-zinc-500 mb-2">Mejor 1RM estimado frente a las 4 semanas anteriores. Toca uno para ver su detalle.</p>
+            <div id="pg-overload" class="space-y-1"></div>
+        </section>
+
+        <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 mb-4">
             <h2 class="text-sm font-bold text-white mb-2">Volumen por sesión</h2>
             <div class="chart-box relative h-56"><canvas id="pg-session-chart"></canvas></div>
+        </section>
+
+        <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 mb-4">
+            <h2 class="text-sm font-bold text-white mb-2">Series por semana por grupo</h2>
+            <div class="chart-box relative h-60"><canvas id="pg-weekly-chart"></canvas></div>
         </section>
 
         <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 mb-4">
@@ -407,23 +418,11 @@
             <div class="chart-box relative h-60"><canvas id="pg-group-chart"></canvas></div>
         </section>
 
-        <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 mb-6">
+        <section id="pg-ex-section" class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 mb-6 scroll-mt-4">
             <h2 class="text-sm font-bold text-white mb-2">Evolución por ejercicio</h2>
             <select id="pg-exercise" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-white text-sm mb-3 focus:outline-none focus:border-emerald-500"></select>
-            <div class="grid grid-cols-3 gap-2 mb-3">
-                <div class="bg-zinc-950/70 rounded-xl p-2">
-                    <span class="block text-[10px] font-semibold text-zinc-400 uppercase">Récord</span>
-                    <span id="pg-ex-pr" class="text-sm font-extrabold text-emerald-400 block">—</span>
-                </div>
-                <div class="bg-zinc-950/70 rounded-xl p-2">
-                    <span class="block text-[10px] font-semibold text-zinc-400 uppercase">1ª → última</span>
-                    <span id="pg-ex-delta" class="text-sm font-extrabold text-white block">—</span>
-                </div>
-                <div class="bg-zinc-950/70 rounded-xl p-2">
-                    <span class="block text-[10px] font-semibold text-zinc-400 uppercase">Volumen</span>
-                    <span id="pg-ex-vol" class="text-sm font-extrabold text-amber-400 block">—</span>
-                </div>
-            </div>
+            <div id="pg-ex-kpis" class="grid grid-cols-3 gap-2 mb-3"></div>
+            <div id="pg-ex-reps" class="mb-3"></div>
             <div class="chart-box relative h-56 mb-3"><canvas id="pg-exercise-chart"></canvas></div>
             <div id="pg-ex-list" class="space-y-1.5"></div>
         </section>
@@ -4009,6 +4008,35 @@ ${inputs}
                 }
             });
 
+            renderOverload();
+
+            const weeks = IronCore.weeklyGroupSets(data);
+            const weekGroups = IronCore.GROUPS.filter(g => weeks.some(w => w.sets[g]));
+            drawChart('weekly', 'pg-weekly-chart', {
+                type: 'bar',
+                data: {
+                    labels: weeks.map(w => w.label),
+                    datasets: weekGroups.map(g => ({ label: g, data: weeks.map(w => w.sets[g] || 0), backgroundColor: GROUP_COLORS[g], borderRadius: 2, stack: 'series' }))
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#d4d4d8', boxWidth: 10, font: { size: 10 } } },
+                        tooltip: { callbacks: {
+                            title: items => `Semana del ${items[0].label}`,
+                            label: ctx => {
+                                const n = weeks[ctx.dataIndex].sessions[ctx.dataset.label] || 0;
+                                return ` ${ctx.dataset.label}: ${ctx.raw} series · ${n} ${n === 1 ? 'sesión' : 'sesiones'}`;
+                            }
+                        } }
+                    },
+                    scales: {
+                        x: { stacked: true, ticks: CHART_TICKS, grid: { display: false } },
+                        y: { stacked: true, ticks: CHART_TICKS, grid: CHART_GRID }
+                    }
+                }
+            });
+
             const byGroup = IronCore.volumeByGroup(data);
             const groups = IronCore.GROUPS.filter(g => byGroup[g] > 0);
             drawChart('group', 'pg-group-chart', {
@@ -4040,37 +4068,105 @@ ${inputs}
             renderExerciseProgress(data);
         }
 
+        // Mejora 25: ejercicios de las últimas 4 semanas, con su flecha frente a las 4 anteriores
+        const TREND_UI = {
+            down: { icon: '↓', cls: 'text-red-400' },
+            flat: { icon: '→', cls: 'text-zinc-400' },
+            up: { icon: '↑', cls: 'text-emerald-400' },
+            new: { icon: '·', cls: 'text-zinc-500' }
+        };
+        const fmtNum = n => Number(n).toLocaleString('es-ES', { maximumFractionDigits: 1 });
+
+        function renderOverload() {
+            const items = IronCore.overloadTrend(appState.history, new Date());
+            const box = document.getElementById('pg-overload');
+            if (!items.length) {
+                box.innerHTML = '<p class="text-xs text-zinc-500 text-center py-3">Sin ejercicios en las últimas 4 semanas.</p>';
+                return;
+            }
+            box.innerHTML = items.map(it => {
+                const ui = TREND_UI[it.trend];
+                const value = it.kind === 'cardio' ? `${fmtNum(it.value)} min`
+                    : it.kind === 'bodyweight' ? `${fmtNum(it.value)} reps` : `1RM ${fmtNum(Math.round(it.value))} kg`;
+                const change = it.pct === null ? 'nuevo' : `${it.pct > 0 ? '+' : it.pct < 0 ? '−' : ''}${fmtNum(Math.abs(Math.round(it.pct)))} %`;
+                return `<button type="button" data-ex="${escapeHtml(it.name)}" class="pg-ov-item w-full flex items-center gap-2 px-2.5 py-2 rounded-xl bg-zinc-950/70 active:bg-zinc-800 text-left">
+                    <span class="w-4 text-center font-extrabold ${ui.cls}">${ui.icon}</span>
+                    <span class="flex-1 min-w-0 text-xs font-semibold text-zinc-200 truncate">${escapeHtml(it.name)}</span>
+                    <span class="shrink-0 text-[11px] text-zinc-400">${value}</span>
+                    <span class="shrink-0 w-12 text-right text-[11px] font-bold ${ui.cls}">${change}</span>
+                </button>`;
+            }).join('');
+        }
+
+        document.getElementById('pg-overload').addEventListener('click', e => {
+            const btn = e.target.closest('.pg-ov-item');
+            if (!btn) return;
+            progressExercise = btn.dataset.ex;
+            const sel = document.getElementById('pg-exercise');
+            if ([...sel.options].some(o => o.value === progressExercise)) sel.value = progressExercise;
+            renderExerciseProgress(IronCore.filterByPeriod(appState.history, progressPeriod, new Date()));
+            document.getElementById('pg-ex-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        function kpiBox(label, value, cls) {
+            return `<div class="bg-zinc-950/70 rounded-xl p-2 min-w-0">
+                <span class="block text-[10px] font-semibold text-zinc-400 uppercase truncate">${label}</span>
+                <span class="text-sm font-extrabold ${cls} block truncate">${value}</span>
+            </div>`;
+        }
+
         function renderExerciseProgress(data) {
             const name = progressExercise;
             const list = document.getElementById('pg-ex-list');
+            const kpis = document.getElementById('pg-ex-kpis');
+            const repsBox = document.getElementById('pg-ex-reps');
             if (!name) {
-                ['pg-ex-pr', 'pg-ex-delta', 'pg-ex-vol'].forEach(id => { document.getElementById(id).textContent = '—'; });
+                kpis.innerHTML = '';
+                repsBox.innerHTML = '';
                 list.innerHTML = '<p class="text-xs text-zinc-500 text-center py-4">Sin entrenamientos en este periodo.</p>';
                 drawChart('exercise', 'pg-exercise-chart', { type: 'line', data: { labels: [], datasets: [] } });
                 return;
             }
             const ex = IronCore.exerciseSeries(data, name);
-            const fmt = n => Number(n).toLocaleString('es-ES', { maximumFractionDigits: 1 });
+            const rec = IronCore.exerciseRecords(appState.history, name); // récords de todo el historial
+            const fmt = fmtNum;
             // Sin peso: récord, evolución y volumen en repeticiones (R12)
             // Cardio: lo mismo en minutos (Mejora 10)
-            const bw = ex.bodyweight || ex.cardio;
-            const unit = ex.cardio ? 'min' : bw ? 'reps' : 'kg';
-            const first = bw ? ex.firstMaxReps : ex.firstMax;
-            const last = bw ? ex.lastMaxReps : ex.lastMax;
-            const delta = last - first;
-            document.getElementById('pg-ex-pr').textContent = `${fmt(bw ? ex.prReps : ex.pr)} ${unit}`;
-            document.getElementById('pg-ex-delta').textContent = `${fmt(first)} → ${fmt(last)}`;
-            document.getElementById('pg-ex-delta').title = `${delta >= 0 ? '+' : ''}${fmt(delta)} ${unit}`;
-            document.getElementById('pg-ex-vol').textContent = bw ? `${fmt(ex.totalReps)} ${unit}` : formatKg(ex.totalVol);
+            const bw = rec.kind !== 'weight';
+            const unit = rec.kind === 'cardio' ? 'min' : bw ? 'reps' : 'kg';
+            if (bw) {
+                const first = ex.firstMaxReps;
+                const last = ex.lastMaxReps;
+                kpis.className = 'grid grid-cols-3 gap-2 mb-3';
+                kpis.innerHTML = kpiBox('Récord', `${fmt(rec.kind === 'cardio' ? rec.maxMinutes : rec.maxReps)} ${unit}`, 'text-emerald-400')
+                    + kpiBox('1ª → última', `${fmt(first)} → ${fmt(last)}`, 'text-white')
+                    + kpiBox('Total', `${fmt(ex.totalReps)} ${unit}`, 'text-amber-400');
+                repsBox.innerHTML = '';
+            } else {
+                kpis.className = 'grid grid-cols-2 gap-2 mb-3';
+                kpis.innerHTML = kpiBox('1RM estimado', `${fmt(Math.round(rec.e1rm))} kg`, 'text-emerald-400')
+                    + kpiBox('Peso máx', `${fmt(rec.maxWeight)} kg`, 'text-white')
+                    + kpiBox('Mejor serie', rec.bestSet ? `${fmt(rec.bestSet.weight)} × ${rec.bestSet.reps}` : '—', 'text-sky-400')
+                    + kpiBox('Vol. máx sesión', formatKg(rec.maxSessionVolume), 'text-amber-400')
+                    + kpiBox('Reps máx', fmt(rec.maxReps), 'text-white');
+                repsBox.innerHTML = `<span class="block text-[10px] font-semibold text-zinc-400 uppercase mb-1">Mejor peso por repeticiones</span>
+                    <div class="grid grid-cols-6 gap-1 text-center">${IronCore.REP_TARGETS.map(n => `
+                        <div class="bg-zinc-950/70 rounded-lg py-1.5">
+                            <span class="block text-[10px] text-zinc-500">${n} rep</span>
+                            <span class="block text-xs font-bold text-zinc-100">${rec.bestByReps[n] === null ? '—' : fmt(rec.bestByReps[n])}</span>
+                        </div>`).join('')}</div>`;
+            }
 
+            const datasets = bw ? [
+                { type: 'line', label: rec.kind === 'cardio' ? 'Minutos máx' : 'Reps máx', data: ex.points.map(p => p.maxReps), borderColor: '#34d399', backgroundColor: '#34d399', tension: 0.25, pointRadius: 3, yAxisID: 'y' },
+                { type: 'bar', label: rec.kind === 'cardio' ? 'Minutos totales' : 'Reps totales', data: ex.points.map(p => p.reps), backgroundColor: 'rgba(251,191,36,0.35)', borderRadius: 4, yAxisID: 'y1' }
+            ] : [
+                { type: 'line', label: '1RM est. (kg)', data: ex.points.map(p => Math.round(p.e1rm * 10) / 10), borderColor: '#34d399', backgroundColor: '#34d399', tension: 0.25, pointRadius: 3, yAxisID: 'y' },
+                { type: 'line', label: 'Peso máx (kg)', data: ex.points.map(p => p.maxW), borderColor: '#71717a', backgroundColor: '#71717a', borderWidth: 1.5, tension: 0.25, pointRadius: 2, yAxisID: 'y' },
+                { type: 'bar', label: 'Volumen (kg)', data: ex.points.map(p => Math.round(p.vol)), backgroundColor: 'rgba(251,191,36,0.35)', borderRadius: 4, yAxisID: 'y1' }
+            ];
             drawChart('exercise', 'pg-exercise-chart', {
-                data: {
-                    labels: ex.points.map(p => p.label),
-                    datasets: [
-                        { type: 'line', label: ex.cardio ? 'Minutos máx' : bw ? 'Reps máx' : 'Peso máx (kg)', data: ex.points.map(p => bw ? p.maxReps : p.maxW), borderColor: '#34d399', backgroundColor: '#34d399', tension: 0.25, pointRadius: 3, yAxisID: 'y' },
-                        { type: 'bar', label: ex.cardio ? 'Minutos totales' : bw ? 'Reps totales' : 'Volumen (kg)', data: ex.points.map(p => bw ? p.reps : Math.round(p.vol)), backgroundColor: 'rgba(251,191,36,0.35)', borderRadius: 4, yAxisID: 'y1' }
-                    ]
-                },
+                data: { labels: ex.points.map(p => p.label), datasets },
                 options: {
                     responsive: true, maintainAspectRatio: false,
                     plugins: { legend: { labels: { color: '#d4d4d8', boxWidth: 10, font: { size: 10 } } } },
