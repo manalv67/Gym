@@ -409,7 +409,7 @@
         </section>
 
         <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 mb-4">
-            <h2 class="text-sm font-bold text-white mb-2">Volumen por sesión</h2>
+            <h2 id="pg-session-title" class="text-sm font-bold text-white mb-2">Volumen por sesión</h2>
             <div class="chart-box relative h-56"><canvas id="pg-session-chart"></canvas></div>
         </section>
 
@@ -1243,23 +1243,49 @@ var IronCore = (function () {
         return out;
     }
 
-    function dayLabel(dateStr) {
+    // Mejora 30: con más de un año de datos, las fechas llevan el año (15/03/26)
+    function dayLabel(dateStr, withYear) {
         var d = new Date(dateStr);
-        return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1);
+        return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + (withYear ? '/' + pad2(d.getFullYear() % 100) : '');
+    }
+
+    function spansYear(history) {
+        var times = (history || []).map(function (r) { return Date.parse(r.date); }).filter(function (t) { return !isNaN(t); });
+        return times.length > 1 && Math.max.apply(null, times) - Math.min.apply(null, times) > 365 * 24 * 3600 * 1000;
     }
 
     function byDateAsc(a, b) {
         return new Date(a.date) - new Date(b.date);
     }
 
-    function sessionSeries(history) {
-        return history.slice().sort(byDateAsc).map(function (r) {
+    // opts.weekly (Mejora 30): una barra por semana (lunes), para periodos largos
+    function sessionSeries(history, opts) {
+        var withYear = spansYear(history);
+        var sorted = history.slice().sort(byDateAsc);
+        if (!(opts && opts.weekly)) {
+            return sorted.map(function (r) {
+                var t = recordTotals(r);
+                return { date: r.date, label: dayLabel(r.date, withYear), volume: t.volume, sets: t.sets };
+            });
+        }
+        var out = [];
+        var byKey = {};
+        sorted.forEach(function (r) {
+            var ws = weekStartOf(r.date);
+            var key = ymd(ws);
             var t = recordTotals(r);
-            return { date: r.date, label: dayLabel(r.date), volume: t.volume, sets: t.sets };
+            if (!byKey[key]) {
+                byKey[key] = { date: ws.toISOString(), label: dayLabel(ws, withYear), volume: 0, sets: 0 };
+                out.push(byKey[key]);
+            }
+            byKey[key].volume += t.volume;
+            byKey[key].sets += t.sets;
         });
+        return out;
     }
 
     function exerciseSeries(history, name) {
+        var withYear = spansYear(history);
         var points = [];
         var pr = 0;
         var prReps = 0;
@@ -1295,7 +1321,7 @@ var IronCore = (function () {
             if (maxReps > prReps) prReps = maxReps;
             totalVol += vol;
             totalReps += reps;
-            points.push({ date: r.date, label: dayLabel(r.date), maxW: maxW, maxReps: maxReps, e1rm: e1rm || null, vol: vol, reps: reps, sets: sets, detail: parts.join(' · ') });
+            points.push({ date: r.date, label: dayLabel(r.date, withYear), maxW: maxW, maxReps: maxReps, e1rm: e1rm || null, vol: vol, reps: reps, sets: sets, detail: parts.join(' · ') });
         });
         var first = points[0];
         var last = points[points.length - 1];
@@ -1459,6 +1485,7 @@ var IronCore = (function () {
     // Series por semana de cada grupo; una sesión cuenta para un grupo con 3 series o más
     function weeklyGroupSets(history) {
         if (!history.length) return [];
+        var withYear = spansYear(history);
         var weeks = {};
         var first = null;
         var last = null;
@@ -1484,7 +1511,7 @@ var IronCore = (function () {
         for (var d = new Date(first); d <= last; d.setDate(d.getDate() + 7)) {
             var key = ymd(d);
             var w = weeks[key] || { sets: {}, sessions: {} };
-            out.push({ weekStart: key, label: pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1), sets: w.sets, sessions: w.sessions });
+            out.push({ weekStart: key, label: dayLabel(d, withYear), sets: w.sets, sessions: w.sessions });
         }
         return out;
     }
@@ -2612,8 +2639,9 @@ ${inputs}
             replaceCurrentThen(() => beginWorkout(IronCore.workoutFromRecord(rec, appState.history, appState.settings.renames, Date.now())));
         }
 
-        function openRepeatPicker() {
-            const items = appState.history.slice().sort((a, b) => new Date(b.date) - new Date(a.date)).map(h => {
+        function openRepeatPicker(limit = HISTORY_PAGE) {
+            const all = appState.history.slice().sort((a, b) => new Date(b.date) - new Date(a.date));
+            const items = all.slice(0, limit).map(h => {
                 const fecha = new Date(h.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
                 return `
                 <button type="button" onclick="repeatWorkout('${escapeHtml(h.id)}')" class="w-full text-left px-4 py-3 rounded-xl bg-zinc-800/70 active:bg-zinc-800">
@@ -2621,7 +2649,11 @@ ${inputs}
                     <span class="block text-[11px] text-zinc-400">${fecha} · ${exercisesLabel((h.exercises || []).length)}</span>
                 </button>`;
             }).join('');
-            openSheet('Repetir un entreno', `<div class="space-y-2">${items || '<p class="text-xs text-zinc-500 text-center py-4">Aún no hay entrenos en el historial.</p>'}</div>`);
+            const rest = all.length - limit;
+            const more = rest > 0
+                ? `<button type="button" id="repeat-more" onclick="openRepeatPicker(${limit + HISTORY_PAGE})" class="w-full h-11 rounded-xl border border-zinc-700 text-zinc-200 text-sm font-semibold active:bg-zinc-800">Ver más (${rest})</button>`
+                : '';
+            openSheet('Repetir un entreno', `<div class="space-y-2">${items || '<p class="text-xs text-zinc-500 text-center py-4">Aún no hay entrenos en el historial.</p>'}${more}</div>`);
         }
 
         // Sin entreno en curso se ve la pantalla de inicio; con entreno, el entreno
@@ -3798,6 +3830,10 @@ ${inputs}
                 .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
+        // Mejora 30: el historial se pinta de 30 en 30
+        const HISTORY_PAGE = 30;
+        let historyLimit = HISTORY_PAGE;
+
         function renderHistory() {
             const list = document.getElementById('history-list');
             const totalWorkouts = appState.history.length;
@@ -3826,7 +3862,7 @@ ${inputs}
             }
 
             list.innerHTML = '';
-            appState.history.forEach(item => {
+            appState.history.slice(0, historyLimit).forEach(item => {
                 const dateObj = new Date(item.date);
                 const dateStr = dateObj.toLocaleDateString('es-ES', {
                     weekday: 'short',
@@ -3880,6 +3916,16 @@ ${inputs}
                 `;
                 list.appendChild(card);
             });
+            const rest = appState.history.length - historyLimit;
+            if (rest > 0) {
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.id = 'history-more';
+                more.className = 'w-full h-11 rounded-2xl border border-zinc-700 text-zinc-200 text-sm font-semibold active:scale-[0.98] transition';
+                more.textContent = `Ver más (${rest} ${rest === 1 ? 'entreno' : 'entrenos'})`;
+                more.onclick = () => { historyLimit += HISTORY_PAGE; renderHistory(); };
+                list.appendChild(more);
+            }
         }
 
         // «Anterior» deja de mostrar pesos que ya no están en el historial: vuelve a los del
@@ -4078,7 +4124,7 @@ ${inputs}
             activeBtn.classList.add('text-emerald-400');
 
             updateFloatingBar();
-            if (tabName === 'history') renderHistory();
+            if (tabName === 'history') { historyLimit = HISTORY_PAGE; renderHistory(); }
             if (tabName === 'settings') renderSettingsUI();
             if (tabName === 'progress') renderProgress();
         }
@@ -4133,7 +4179,10 @@ ${inputs}
             document.getElementById('pg-duration').textContent = st.avgDurationMins === null ? '—'
                 : (st.avgDurationMins >= 60 ? `${Math.floor(st.avgDurationMins / 60)} h ${String(st.avgDurationMins % 60).padStart(2, '0')}` : `${st.avgDurationMins} min`);
 
-            const series = IronCore.sessionSeries(data);
+            // Mejora 30: con «Todo», una barra por semana (con años de datos serían cientos)
+            const weekly = progressPeriod === 'all';
+            document.getElementById('pg-session-title').textContent = weekly ? 'Volumen por semana' : 'Volumen por sesión';
+            const series = IronCore.sessionSeries(data, { weekly });
             drawChart('session', 'pg-session-chart', {
                 data: {
                     labels: series.map(s => s.label),
