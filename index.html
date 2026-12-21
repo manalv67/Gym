@@ -1327,17 +1327,24 @@ var IronCore = (function () {
         return out;
     }
 
+    // Mejora 28: con peso o sin peso según la mayoría de sus sesiones de los últimos 90 días
+    // (contados desde la última): un día suelto con lastre o una errata no lo cambia todo
+    var KIND_WINDOW_MS = 90 * 24 * 3600 * 1000;
     function sessionsKind(sessions) {
         if (sessions.some(function (x) { return x.cardio; })) return 'cardio';
-        var anyWeight = false;
-        var anyReps = false;
+        var times = sessions.map(function (x) { return Date.parse(x.date); }).filter(function (t) { return !isNaN(t); });
+        var lastMs = times.length ? Math.max.apply(null, times) : NaN;
+        var weighted = 0;
+        var bodyweight = 0;
         sessions.forEach(function (x) {
-            x.sets.forEach(function (s) {
-                if (s.weight > 0) anyWeight = true;
-                if (s.reps > 0) anyReps = true;
-            });
+            var t = Date.parse(x.date);
+            if (!isNaN(lastMs) && !isNaN(t) && t < lastMs - KIND_WINDOW_MS) return;
+            var anyWeight = x.sets.some(function (s) { return s.weight > 0; });
+            var anyReps = x.sets.some(function (s) { return s.reps > 0; });
+            if (anyWeight) weighted++;
+            else if (anyReps) bodyweight++;
         });
-        return !anyWeight && anyReps ? 'bodyweight' : 'weight';
+        return bodyweight > weighted ? 'bodyweight' : 'weight';
     }
 
     // Mejor valor de una sesión según el tipo: 1RM, reps máximas o minutos totales
@@ -2987,9 +2994,9 @@ ${inputs}
         }
 
         function saveExerciseFromModal() {
-            const name = document.getElementById('ex-name-input').value.trim();
+            let name = document.getElementById('ex-name-input').value.trim();
             const notes = document.getElementById('ex-notes-input').value.trim();
-            const group = document.getElementById('ex-group-select').value || 'Otro';
+            let group = document.getElementById('ex-group-select').value || 'Otro';
 
             if (!name) {
                 showToast('Escribe el nombre del ejercicio', 'error');
@@ -3002,6 +3009,15 @@ ${inputs}
                 const ex = day.exercises.find(e => e.id === editingExerciseId);
                 if (!ex) return;
                 const oldName = ex.name;
+                // Mejora 28: si el nombre nuevo ya existe escrito de otra forma, se usa el de
+                // siempre (como al añadir), para que enlace con su historial
+                if (IronCore.normalizeName(name) !== IronCore.normalizeName(oldName)) {
+                    const same = IronCore.findExercise(knownExercises(), name);
+                    if (same) {
+                        name = same.name;
+                        if (same.group !== 'Otro') group = same.group;
+                    }
+                }
                 ex.notes = notes;
                 ex.group = group;
 
@@ -3010,6 +3026,7 @@ ${inputs}
                     : 0;
                 if (timesInHistory === 0) {
                     ex.name = name;
+                    IronCore.refreshPrevMarks({ exercises: [ex] }, appState.history);
                     saveCurrent();
                     closeExerciseModal();
                     renderWorkoutView();
@@ -3033,6 +3050,7 @@ ${inputs}
                             // Conserva el dibujo del nombre antiguo
                             if (!ex.img) ex.img = exerciseImage(ex) || undefined;
                             ex.name = name;
+                            IronCore.refreshPrevMarks({ exercises: [ex] }, appState.history);
                             saveCurrent();
                             renderWorkoutView();
                             showToast('Nombre cambiado solo en este entreno');
@@ -3270,7 +3288,10 @@ ${inputs}
                     // Más de 5 h: se olvidó finalizar; cuenta de la primera a la última serie (Mejora 27)
                     const durationMins = IronCore.workoutDurationMins(elapsed, markedStamps(day));
                     const snapshot = JSON.parse(JSON.stringify(day));
-                    if (!saveWorkout(day, new Date(), durationMins)) return;
+                    // Mejora 28: la fecha es la de empezar (primera serie marcada), no la de finalizar
+                    const stamps = markedStamps(day);
+                    const when = stamps.length ? new Date(Math.min(...stamps)) : new Date();
+                    if (!saveWorkout(day, when, durationMins)) return;
                     clearCurrentWorkout();
                     showToast('¡Entrenamiento guardado con éxito!');
                     offerTemplateUpdate(snapshot);
@@ -4534,13 +4555,16 @@ ${inputs}
             }
             // Comillas dentro de un texto se duplican (formato CSV estándar)
             const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-            let csv = 'Fecha,Entreno,Ejercicio,Grupo,Serie,Peso_kg,Repeticiones\n';
+            // Mejora 28: «;» y decimales con coma, como espera Excel en español
+            const num = v => String(Number(v) || 0).replace('.', ',');
+            let csv = 'Fecha;Entreno;Duracion_min;Ejercicio;Grupo;Serie;Peso_kg;Repeticiones;Nota\n';
             appState.history.forEach(w => {
                 const fecha = new Date(w.date).toLocaleDateString('es-ES');
+                const dur = w.durationMins == null ? '' : num(w.durationMins);
                 w.exercises.forEach(ex => {
                     const grupo = ex.group || IronCore.groupForExercise(ex.name);
                     ex.sets.forEach((s, idx) => {
-                        csv += `${q(fecha)},${q(w.name)},${q(ex.name)},${q(grupo)},${idx + 1},${s.weight},${s.reps}\n`;
+                        csv += `${q(fecha)};${q(w.name)};${dur};${q(ex.name)};${q(grupo)};${idx + 1};${num(s.weight)};${num(s.reps)};${q(s.note)}\n`;
                     });
                 });
             });
@@ -4613,7 +4637,8 @@ ${inputs}
                 'Se vuelven a poner las 6 plantillas de fábrica (Pecho, Pierna, Espalda, Brazos, Hombro, Recuerdo Pecho + Espalda). Las que has creado tú se quedan. Tu historial y el entreno en curso no cambian.',
                 () => {
                     const factory = applyTemplateRenames(IronCore.buildFactoryTemplates());
-                    const others = appState.templates.filter(t => !factory.some(ft => ft.name === t.name || ft.id === t.id));
+                    // Mejora 28: solo se sustituyen las de fábrica (por id), aunque una tuya se llame igual
+                    const others = appState.templates.filter(t => !factory.some(ft => ft.id === t.id));
                     appState.templates = factory.concat(others);
                     saveTemplates();
                     renderWorkoutView();
