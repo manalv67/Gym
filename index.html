@@ -1482,6 +1482,37 @@ var IronCore = (function () {
         return { groups: groups, defaultName: defaultName };
     }
 
+    // ----- Mejora 26: unir dos ejercicios desde Progreso -----
+    // Entrenos (no entradas) en los que aparece un ejercicio
+    function exerciseSessionCount(history, name) {
+        return (history || []).filter(function (r) {
+            return (r.exercises || []).some(function (ex) { return ex.name === name; });
+        }).length;
+    }
+
+    // Con qué se puede unir «name»: el resto de ejercicios del historial, los de su
+    // grupo primero; dentro de cada bloque, los más hechos primero
+    function mergeCandidates(history, name) {
+        var sessions = {};
+        var groupOf = {};
+        (history || []).forEach(function (r) {
+            var seen = {};
+            (r.exercises || []).forEach(function (ex) {
+                if (seen[ex.name]) return;
+                seen[ex.name] = true;
+                sessions[ex.name] = (sessions[ex.name] || 0) + 1;
+                if (!groupOf[ex.name]) groupOf[ex.name] = exGroup(ex);
+            });
+        });
+        var ownGroup = groupOf[name] || groupForExercise(name);
+        return Object.keys(sessions).filter(function (n) { return n !== name; })
+            .map(function (n) { return { name: n, group: groupOf[n], sessions: sessions[n] }; })
+            .sort(function (a, b) {
+                return (b.group === ownGroup) - (a.group === ownGroup) ||
+                    b.sessions - a.sessions || a.name.localeCompare(b.name, 'es');
+            });
+    }
+
     function localStamp(dateStr) {
         var d = new Date(dateStr);
         return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
@@ -1705,6 +1736,8 @@ var IronCore = (function () {
         sessionSeries: sessionSeries,
         exerciseSeries: exerciseSeries,
         exerciseOptions: exerciseOptions,
+        exerciseSessionCount: exerciseSessionCount,
+        mergeCandidates: mergeCandidates,
         toPanelSessions: toPanelSessions,
         formatDuration: formatDuration,
         ROUTINE_SPEC: ROUTINE_SPEC,
