@@ -11,11 +11,9 @@ Por eso Progreso, los récords y la flecha de sobrecarga lo cuentan como dos eje
 
 **Arreglo ya posible sin tocar código:** en un entreno en curso que tenga «Elevaciones laterales máquina», editar el ejercicio, cambiar el nombre a «Elevaciones laterales en máquina» y elegir **En todo**. La app une los dos historiales (`renameEverywhere`). Así se queda el nombre del catálogo, con su dibujo.
 
-## 2. Unir dos ejercicios desde Progreso o desde el editor de plantillas
+## 2. ~~Unir dos ejercicios desde Progreso~~ — hecha (Mejora 26)
 
-**Problema:** hoy solo se pueden unir dos ejercicios renombrando uno dentro de un entreno en curso. Si el ejercicio no está en el entreno, primero hay que añadirlo.
-
-**Idea:** en Progreso (y en el editor de plantillas), una opción «Unir con…» que deje elegir otro ejercicio y junte los dos historiales. Usaría el mismo `renameEverywhere`: renombra en el historial, el entreno en curso y las plantillas, y guarda el desvío en `settings.renames` para que las copias antiguas también usen el nombre nuevo.
+En Progreso → «Evolución por ejercicio» → «Unir con otro…». La mejora 1 ya se puede hacer desde ahí.
 
 ## 3. Avisar de ejercicios duplicados que ya existen
 
