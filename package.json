@@ -1,0 +1,11 @@
+{
+  "name": "ironlog",
+  "private": true,
+  "description": "IronLog Gym. Solo hace falta para regenerar css/app.css tras cambiar clases en index.html.",
+  "scripts": {
+    "css": "tailwindcss -i ./css/tailwind.css -o ./css/app.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.19"
+  }
+}

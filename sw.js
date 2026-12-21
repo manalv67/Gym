@@ -1,9 +1,9 @@
 // IronLog: guarda la app en el teléfono para que abra sin internet.
 // - index.html: primero internet (para recibir las actualizaciones); si no hay
 //   conexión o tarda más de 3 s, la copia guardada.
-// - Tailwind, Chart.js y la fuente: primero la copia guardada (no cambian).
+// - css/app.css (Tailwind compilado), Chart.js y la fuente: primero la copia guardada (no cambian).
 // Al cambiar algo de este archivo, sube el número de CACHE.
-const CACHE = 'ironlog-v22';
+const CACHE = 'ironlog-v23';
 const NETWORK_TIMEOUT_MS = 3000;
 
 // Dibujos de los ejercicios (Mejora 3): se guardan al instalar para verlos sin internet
@@ -28,9 +28,8 @@ const EXERCISE_IMAGES = [
     'eliptica', 'elevaciones-laterales-en-maquina'
 ].map(n => `./ejercicios/${n}.webp`);
 
-const APP_SHELL = ['./', './index.html'];
+const APP_SHELL = ['./', './index.html', './css/app.css']; // Mejora 30: Tailwind compilado
 const CDN_ASSETS = [
-    'https://cdn.tailwindcss.com',
     'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
     'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap'
 ];
@@ -55,8 +54,7 @@ self.addEventListener('install', event => {
         }
         await Promise.all(EXERCISE_IMAGES.map(url => putOrKeepOld(url, () => fetch(new Request(url, { cache: 'reload' })))));
         await Promise.all(CDN_ASSETS.map(url => putOrKeepOld(url, () => fetch(url, { mode: 'no-cors' }))));
-        // Sin Tailwind la app se ve sin diseño: mejor no instalar y seguir con la versión anterior
-        if (!(await cache.match(CDN_ASSETS[0], { ignoreVary: true }))) throw new Error('falta Tailwind');
+        // El diseño (css/app.css) va en APP_SHELL: si no se baja, addAll falla y sigue la versión anterior
         await self.skipWaiting();
     })());
 });

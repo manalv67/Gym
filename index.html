@@ -13,8 +13,8 @@
     
     <title>IronLog Gym v1.0 - Registro de Entrenamiento</title>
     
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind CSS compilado (Mejora 30). Tras cambiar clases: npm run css -->
+    <link rel="stylesheet" href="css/app.css">
 
     <!-- Chart.js (gráficos de la pestaña Progreso) -->
     <!-- async: no retrasa la apertura de la app; solo hace falta en la pestaña Progreso -->
@@ -29,25 +29,6 @@
     <link id="apple-touch-icon" rel="apple-touch-icon" href="">
     <link id="favicon" rel="icon" type="image/png" href="">
 
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-                    },
-                    colors: {
-                        zinc: {
-                            850: '#1f1f23',
-                            925: '#111114',
-                            950: '#09090b',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
 
     <style>
         /* Dibujos de los ejercicios (Mejora 17): son líneas grises finas sobre negro y
