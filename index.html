@@ -4535,9 +4535,10 @@ ${inputs}
             } finally {
                 wakeLockPending = false;
             }
-            // Pudo cambiar algo mientras se esperaba
+            // Solo si lo que se quiere cambió mientras se esperaba (si el iPhone dice que no,
+            // no se vuelve a pedir en bucle: eso congelaría la app)
             const nowWant = keepAwakeOn() && !!appState.current && document.visibilityState === 'visible';
-            if (nowWant !== !!wakeLock) updateWakeLock();
+            if (nowWant !== want) updateWakeLock();
         }
 
         function toggleKeepAwake() {
